@@ -87,4 +87,9 @@ for _, scale in ipairs(Metrics.UI_SCALES) do
         end
     end
 end
+local full_shelf = {}
+for i = 1, 12 do full_shelf[i] = book end
+local full = Widgets.W.shelf({ d = { online = true, goal = { year = 2026 },
+    shelves = { ["want-to-read"] = full_shelf } } }, 580, 440, { source = "want-to-read" }, { cw = 2 })
+assert(full.children[1].children[2].label == "Download shelf", "a full shelf advertises its own scope")
 print("bookorbit_board_shelf_captions_test.lua: ok")

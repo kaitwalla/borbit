@@ -461,7 +461,7 @@ function CatalogBulkDownload.install(Catalog)
             Toast.show(_("A bulk download is already running."), { icon = "hourglass" })
             return
         end
-        if source.total == 0 then
+        if (source.total or 0) == 0 then
             Toast.show(_("No books to download."), { icon = "info" })
             return
         end
@@ -514,7 +514,6 @@ function CatalogBulkDownload.install(Catalog)
     function Catalog:bulkSourceKey(source)
         local prefix = source.account_key and (source.account_key .. "|" .. tostring(source.variant) .. "|") or ""
         if source.missing_only then prefix = prefix .. "missing|" end
-        if source.required_status then prefix = prefix .. source.required_status .. "|" end
         if source.kind == "ids" then
             return prefix .. "ids|" .. idListKey(source.ids)
         end
@@ -548,7 +547,7 @@ function CatalogBulkDownload.install(Catalog)
             source = source,
             source_key = self:bulkSourceKey(source),
             label = source.label or _("Books"),
-            total = source.total,
+            total = source.total or 0,
             page = {},
             page_position = 0,
             position = { page = 1, chunk = 1 },
@@ -652,7 +651,7 @@ function CatalogBulkDownload.install(Catalog)
             self:bulkAbort(ctx, _("Could not load the selected books."))
             return
         end
-        if #ctx.page == 0 and not ctx.has_next then
+        if #ctx.page == 0 then
             self:bulkAbort(ctx, _("No books to download."))
             return
         end
@@ -680,7 +679,7 @@ function CatalogBulkDownload.install(Catalog)
 
             ctx.position = position
             local items, err
-            if ctx.use_manifest and not ctx.source.required_status then
+            if ctx.use_manifest then
                 items, err = self:bulkFetchManifestPage(ctx, position)
             else
                 items, err = self:bulkFetchLegacyPage(ctx, position)
@@ -690,7 +689,7 @@ function CatalogBulkDownload.install(Catalog)
             ctx.pages_loaded = ctx.pages_loaded + 1
             ctx.page = dedupeBooks(items)
             ctx.page_position = 0
-            if #ctx.page > 0 or ctx.source.required_status then return true end
+            if #ctx.page > 0 then return true end
 
             if not ctx.has_next then return true end
             empty_pages = empty_pages + 1
@@ -787,33 +786,7 @@ function CatalogBulkDownload.install(Catalog)
         local body, err = self.client:catalogBooks(query)
         if not body then return nil, err end
         ctx.has_next = body.hasNext == true
-        local books = body.items or {}
-        if not ctx.source.required_status then return books end
-
-        -- Stock BookOrbit groups Want to read under Unread. Only catalog
-        -- summaries expose the exact status, so use their IDs for the manifest.
-        local matching, ids = {}, {}
-        for _, book in ipairs(books) do
-            if book.readStatus == ctx.source.required_status then
-                table.insert(matching, book)
-                table.insert(ids, book.id)
-            end
-        end
-        if #ids == 0 or not ctx.use_manifest then return matching end
-
-        local manifest, manifest_err = self.client:catalogManifest({
-            ids = table.concat(ids, ","),
-            size = #ids,
-            variant = ctx.source.variant,
-        })
-        if not manifest then
-            if manifest_err ~= 404 then return nil, manifest_err end
-            Capabilities.markUnsupported(self.client, MANIFEST_FEATURE)
-            ctx.use_manifest = false
-            return matching
-        end
-        BookOrbitStateManager.applyLibraryVersion(manifest.manifestVersion)
-        return manifest.items or {}
+        return body.items or {}
     end
 
     function Catalog:bulkReleaseStandby(ctx)
@@ -930,7 +903,7 @@ function CatalogBulkDownload.install(Catalog)
                 self:bulkFinishRun(ctx)
                 return
             end
-            if #ctx.page == 0 and not ctx.has_next then
+            if #ctx.page == 0 then
                 self:bulkFinishRun(ctx)
                 return
             end

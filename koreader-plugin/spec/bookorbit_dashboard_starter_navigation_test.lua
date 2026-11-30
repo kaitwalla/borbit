@@ -188,14 +188,20 @@ tile:onHoldSelect(nil, on_background)
 assertEqual(edited, 3, "holding a widget's background still edits that widget")
 
 local source
+local books = { title, { id = 11, title = "Another book" } }
 catalog.boardRun = nil
 function catalog:refreshOnDevice() end
-function catalog:confirmBulkSource(value) source = value end
+function catalog:runConnected(fn) fn() end
+function catalog:fetchDashboardSection(section)
+    assertEqual(section, "want-to-read", "download uses the stock shelf endpoint")
+    return { books = books }
+end
+function catalog:confirmBulkBooks(items, label, opts) source = { books = items, label = label, opts = opts } end
 catalog:boardRun({ kind = "shelf-download-wanted", label = "Want to read" })
-assertEqual(source.kind, "filter", "the shelf starts a catalog-wide bulk run")
-assertEqual(source.total, nil, "the exact count is unknown until the stock catalog is scanned")
-assertEqual(source.params.readStatus, "unread", "the request uses a status filter supported by stock BookOrbit")
-assertEqual(source.required_status, "want_to_read", "the plugin keeps only the exact status")
-assertEqual(source.missing_only, true, "the shelf preserves existing copies")
+assertEqual(source.books, books, "the run uses only the IDs in the shelf")
+assertEqual(source.opts.missing_only, true, "the shelf preserves existing copies")
+for id = 3, 12 do table.insert(books, { id = id }) end
+catalog:boardRun({ kind = "shelf-download-wanted", label = "Want to read" })
+assertEqual(source.label, "Want to read · Download shelf", "a full shelf is explicit about the download's scope")
 
 print("bookorbit_dashboard_starter_navigation_test.lua: ok")

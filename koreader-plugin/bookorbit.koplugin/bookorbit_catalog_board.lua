@@ -33,6 +33,7 @@ local BoardStore = require("bookorbit_board_store")
 local BoardUI = require("bookorbit_board_ui")
 local BoardWidgets = require("bookorbit_board_widgets")
 local CatalogWidgets = require("bookorbit_catalog_widgets")
+local DashboardSections = require("bookorbit_dashboard_sections")
 
 local Screen = Device.screen
 local INK = BoardMetrics.INK
@@ -1016,13 +1017,17 @@ end
 
 function CatalogBoard:boardDownloadWanted(label)
     self:refreshOnDevice()
-    self:confirmBulkSource({
-        kind = "filter",
-        label = label,
-        params = { readStatus = "unread", sort = "title" },
-        required_status = "want_to_read",
-        missing_only = true,
-    })
+    self:runConnected(function()
+        local section, err = self:fetchDashboardSection("want-to-read", _("Opening books…"))
+        if not section then
+            if err ~= "cancelled" then self:showRetry(err, function() self:boardDownloadWanted(label) end) end
+            return
+        end
+        if #section.books >= DashboardSections.SHELF_PAGE_SIZE then
+            label = T(_("%1 · %2"), label, _("Download shelf"))
+        end
+        self:confirmBulkBooks(section.books, label, { missing_only = true })
+    end)
 end
 
 function CatalogBoard:boardShuffle()

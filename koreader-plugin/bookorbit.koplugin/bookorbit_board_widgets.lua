@@ -18,6 +18,7 @@ local BoardStore = require("bookorbit_board_store")
 local BoardMetrics = require("bookorbit_board_metrics")
 local BoardUI = require("bookorbit_board_ui")
 local Dates = require("bookorbit_dates")
+local DashboardSections = require("bookorbit_dashboard_sections")
 
 local INK = BoardMetrics.INK
 local px, lh1, lh = BoardMetrics.px, BoardMetrics.lh1, BoardMetrics.lh
@@ -1026,7 +1027,7 @@ W.shelf = function(ctx, w, hh, props, item)
     local title = finished and T(_("Finished in %1"), d.goal.year) or BoardWidgets.shelfTitle(props)
     local right
     if props.source == "want-to-read" then
-        local label = _("Download all")
+        local label = #books >= DashboardSections.SHELF_PAGE_SIZE and _("Download shelf") or _("Download all")
         local button = text(label, { s = 13, b = true })
         local max_w = math.floor(iw / 2)
         if button:getSize().w > max_w then

@@ -14,6 +14,8 @@ local PARAM_KEYS = { "libraryId", "collectionId", "smartScopeId", "author", "ser
 
 DashboardSections.SETTING_KEY = "catalog_dashboard_sections"
 DashboardSections.DEFAULT_TYPE = "random"
+-- Mirrors the stock server's DASHBOARD_SECTION_LIMIT.
+DashboardSections.SHELF_PAGE_SIZE = 12
 DashboardSections.SCHEMA_VERSION = 2
 DashboardSections.LEGACY_SCHEMA_VERSION = 1
 DashboardSections.SLOT_COUNT = 4

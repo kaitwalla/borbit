@@ -82,8 +82,8 @@ local function planBody(page, w)
         if skips.unsupported > 0 then table.insert(parts, T(_.ngettext("%1 has no format this reader opens", "%1 have no format this reader opens", skips.unsupported), skips.unsupported)) end
         table.insert(items, DialogUI.note(w, "info", table.concat(parts, "; ") .. ".", { col = INK.g3 }))
     end
-    local download_label = source and source.total and catalog:bulkDownloadLabel(source.total) or _("Download all")
-    table.insert(items, MenuUI.pill(download_label, { icon = "download", w = w, action = { kind = "download" } }))
+    local total = source and source.total or 0
+    table.insert(items, MenuUI.pill(catalog:bulkDownloadLabel(total), { icon = "download", w = w, action = { kind = "download" } }))
     return items
 end
 
@@ -91,18 +91,20 @@ end
 local function progressBody(page, w)
     local ctx = page.ctx
     local counts = ctx.counts or {}
-    local total = ctx.total and math.max(ctx.total, ctx.index or 0)
-    local title = ctx.progress_status or _("Getting ready…")
-    if total and (ctx.index or 0) > 0 then
+    local total = math.max(ctx.total or 0, ctx.index or 0)
+    local title
+    if (ctx.index or 0) > 0 then
         title = T(_("Downloading %1 of %2"), ctx.index, total)
+    else
+        title = ctx.progress_status or _("Getting ready…")
     end
     local items = { DialogUI.titleRow(w, title, ctx.label, { close = false }) }
     local book = ctx.progress_book
     local now = vstack({ w = w }, {
         book and text(book.title or _("Untitled"), { s = 15, b = true, w = w, data = true }) or false,
-        total and (ctx.index or 0) > 0 and ctx.progress_status and text(ctx.progress_status, { s = 13, col = INK.g4, w = w, data = true }) or false,
+        (ctx.index or 0) > 0 and ctx.progress_status and text(ctx.progress_status, { s = 13, col = INK.g4, w = w, data = true }) or false,
         space(nil, px(8)),
-        total and BoardUI.bar(w, px(8), total > 0 and math.floor((ctx.index or 0) * 100 / total) or 0, { r = px(4), track = INK.gd }) or false,
+        BoardUI.bar(w, px(8), total > 0 and math.floor((ctx.index or 0) * 100 / total) or 0, { r = px(4), track = INK.gd }),
     })
     table.insert(items, now)
     table.insert(items, stats(w, {

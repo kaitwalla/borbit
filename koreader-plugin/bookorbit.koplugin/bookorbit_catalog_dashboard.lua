@@ -13,9 +13,7 @@ local _ = require("bookorbit_gettext")
 local Capabilities = require("bookorbit_capabilities")
 local DashboardSections = require("bookorbit_dashboard_sections")
 
--- Books requested per shelf. Mirrors DASHBOARD_SECTION_LIMIT on the server so
--- a shelf and the dashboard body it may be served from hold the same count.
-local SHELF_PAGE_SIZE = 12
+local SHELF_PAGE_SIZE = DashboardSections.SHELF_PAGE_SIZE
 
 local CatalogDashboard = {}
 
@@ -110,6 +108,17 @@ function CatalogDashboard:dashboardRoot(opts)
     return items, context
 end
 
+function CatalogDashboard:fetchDashboardSection(section_type, message, opts)
+    local body, err = self:fetch(message, function()
+        return self.client:catalogDashboardSection(section_type)
+    end, opts)
+    local section = type(body) == "table" and body.section
+    if type(section) ~= "table" or type(section.books) ~= "table" then
+        return nil, err or "invalid response"
+    end
+    return section
+end
+
 function CatalogDashboard:dashboardRootFetch(opts)
     local function requestIsCurrent()
         return not opts or not opts.is_current or opts.is_current()
@@ -158,18 +167,12 @@ function CatalogDashboard:dashboardRootFetch(opts)
                 if known and not known[DashboardSections.SECTION_ENDPOINT_CAPABILITY] then
                     return { type = config.type, books = {} }
                 end
-                local response, section_err = self:fetch(_("Updating Home…"), function()
-                    return self.client:catalogDashboardSection(config.type)
-                end, opts)
+                local section, section_err = self:fetchDashboardSection(config.type, _("Updating Home…"), opts)
                 if isDashboardUnsupported(section_err) then
                     Capabilities.markUnsupported(self.client, DashboardSections.SECTION_ENDPOINT_CAPABILITY)
                     return { type = config.type, books = {} }
                 end
-                if section_err or type(response) ~= "table" then
-                    return nil, section_err or "invalid response"
-                end
-                local section = type(response.section) == "table" and response.section or {}
-                return { type = config.type, books = section.books or {} }
+                return section, section_err
             end
 
             local params = { page = 1, size = SHELF_PAGE_SIZE }

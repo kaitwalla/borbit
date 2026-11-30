@@ -422,39 +422,24 @@ Catalog.settings.catalog_bulk_existing_policy = "overwrite"
 files["/downloads/Books/Book3.epub"] = { size = 42 }
 Catalog.client = makeClient{
     capabilities = { "catalogBulkManifest" },
-    books = function(params)
-        assertEqual(params.readStatus, "unread", "stock catalog accepts the coarse status filter")
-        assertEqual(params.size, 100, "the scan loads a bounded page")
-        local items = {
-            { id = 5, title = "Unread", readStatus = "unread" },
-            { id = 6, title = "Missing status" },
-        }
-        if params.page == 2 then
-            for id = 1, 3 do
-                table.insert(items, { id = id, title = "Wanted", readStatus = "want_to_read" })
-            end
-        elseif params.page == 3 then
-            table.insert(items, { id = 4, title = "Wanted", readStatus = "want_to_read" })
-        end
-        return { items = items, hasNext = params.page < 3 }
-    end,
     manifest = function(params)
-        assertEqual(params.readStatus, nil, "the manifest is requested by IDs")
-        if params.ids == "1,2,3" then
-            return { items = { manifestBook(1, "hash1001"), manifestBook(2, "hash1002"),
-                manifestBook(3, "hash1003") }, hasNext = false, manifestVersion = "lib-v1" }
-        end
-        assertEqual(params.ids, "4", "only wanted books reach the manifest")
-        return { items = { manifestBook(4, "hash1004") }, hasNext = false, manifestVersion = "lib-v1" }
+        assertEqual(params.readStatus, nil, "the manifest does not scan the catalog")
+        assertEqual(params.ids, "1,2,3,4", "the manifest is asked for the shelf's books only")
+        return {
+            items = { manifestBook(1, "hash1001"), manifestBook(2, "hash1002"),
+                manifestBook(3, "hash1003"), manifestBook(4, "hash1004") },
+            hasNext = false, manifestVersion = "lib-v1",
+        }
     end,
 }
-Catalog:startBulkSource{
-    kind = "filter", label = "Want to read",
-    params = { readStatus = "unread", sort = "title" }, required_status = "want_to_read", missing_only = true,
-}
+Catalog:confirmBulkBooks({ manifestBook(1), manifestBook(2), manifestBook(3), manifestBook(4) },
+    "Want to read", { missing_only = true })
+local plan = plans[#plans]
+Catalog:startBulkSource(plan.scopes[1].source)
 drain()
-assertEqual(calls.books, 3, "the widget scans the catalog beyond a page without matches")
-assertEqual(calls.manifest, 2, "only pages with matching books request a manifest")
+assertEqual(calls.manifest, 1, "a shelf needs a single manifest request")
+assertEqual(calls.books, 0, "a shelf does not page through the catalog")
+assertEqual(link_batches[1][1].bookId, 4, "the new copy links to its BookOrbit title")
 assertEqual(#transfers, 1, "local copies and existing destinations are skipped")
 assertEqual(transfers[1], "/downloads/Books/Book4.epub", "only the missing book downloads")
 assertEqual(files["/downloads/Books/Book3.epub"].size, 42, "the destination is preserved despite the overwrite preference")
