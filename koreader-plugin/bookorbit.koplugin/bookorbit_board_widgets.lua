@@ -17,7 +17,6 @@ local BoardData = require("bookorbit_board_data")
 local BoardStore = require("bookorbit_board_store")
 local BoardMetrics = require("bookorbit_board_metrics")
 local BoardUI = require("bookorbit_board_ui")
-local Capabilities = require("bookorbit_capabilities")
 local Dates = require("bookorbit_dates")
 
 local INK = BoardMetrics.INK
@@ -1027,16 +1026,13 @@ W.shelf = function(ctx, w, hh, props, item)
     local title = finished and T(_("Finished in %1"), d.goal.year) or BoardWidgets.shelfTitle(props)
     local right
     if props.source == "want-to-read" then
-        local capabilities = ctx.menu and Capabilities.cached(ctx.menu.client)
-        if not capabilities or capabilities.catalogLibraryFilters then
-            local label = _("Download all")
-            local button = text(label, { s = 13, b = true })
-            local max_w = math.floor(iw / 2)
-            if button:getSize().w > max_w then
-                button = text(label, { s = 11, b = true, w = max_w })
-            end
-            right = BoardUI.hit(button, { kind = "shelf-download-wanted", label = title })
+        local label = _("Download all")
+        local button = text(label, { s = 13, b = true })
+        local max_w = math.floor(iw / 2)
+        if button:getSize().w > max_w then
+            button = text(label, { s = 11, b = true, w = max_w })
         end
+        right = BoardUI.hit(button, { kind = "shelf-download-wanted", label = title })
     elseif props.shuffle then
         right = BoardUI.hit(hstack({ w = px(36), h = lh1(13) }, { flex(0), icon("shuffle", px(17), { sw = BoardColour.icon(ctx, 2.25).sw, col = d.online and BoardColour.artHex(ctx, "#000000") or "ga" }) }),
             d.online and { kind = "shuffle" } or { kind = "noop" })

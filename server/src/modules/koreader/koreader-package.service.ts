@@ -37,7 +37,6 @@ const SERVER_CAPABILITIES: readonly KoreaderPluginCapability[] = [
   'sidecarState',
   'annotationPendingBooks',
   'catalogBooksQuery',
-  'catalogLibraryFilters',
 ];
 
 @Injectable()

@@ -705,10 +705,8 @@ function Pages.sortSheet(sheet)
             if sheet.order then
                 table.insert(items, ListView.segmented(inner, sheet.order.labels, sheet.order.selected, function(i) return { kind = "sheet-order", index = i } end, { h = 36, s = 13, row = "sheet-order", key = "order" }))
             end
-            if sheet.shows then
-                table.insert(items, ListView.sheetLabel(inner, sheet.shows.title or _("Show")))
-                table.insert(items, ListView.segmented(inner, sheet.shows.labels, sheet.shows.selected, function(i) return { kind = "sheet-show", index = i } end, { h = 40, s = 13, row = "sheet-show", key = "show" }))
-            end
+            table.insert(items, ListView.sheetLabel(inner, _("Show")))
+            table.insert(items, ListView.segmented(inner, sheet.shows.labels, sheet.shows.selected, function(i) return { kind = "sheet-show", index = i } end, { h = 40, s = 13, row = "sheet-show", key = "show" }))
             if sheet.rows and #sheet.rows > 0 then
                 local rw = inner - 2 * px(16)
                 local rows = {}

@@ -189,22 +189,13 @@ assertEqual(edited, 3, "holding a widget's background still edits that widget")
 
 local source
 catalog.boardRun = nil
-catalog.client = {
-    catalogBooks = function(_, query)
-        assertEqual(query.readStatus, "want_to_read", "only Want to read books qualify")
-        assertEqual(query.size, 1, "the plan needs only the total")
-        return { total = 31 }
-    end,
-}
 function catalog:refreshOnDevice() end
-function catalog:runConnected(fn) fn() end
-function catalog:listEnsureCapabilities() end
-function catalog:fetch(_, fn) return fn() end
 function catalog:confirmBulkSource(value) source = value end
 catalog:boardRun({ kind = "shelf-download-wanted", label = "Want to read" })
 assertEqual(source.kind, "filter", "the shelf starts a catalog-wide bulk run")
-assertEqual(source.total, 31, "confirmation counts the whole list, beyond the previews")
-assertEqual(source.params.readStatus, "want_to_read", "the run retains the exact status")
+assertEqual(source.total, nil, "the exact count is unknown until the stock catalog is scanned")
+assertEqual(source.params.readStatus, "unread", "the request uses a status filter supported by stock BookOrbit")
+assertEqual(source.required_status, "want_to_read", "the plugin keeps only the exact status")
 assertEqual(source.missing_only, true, "the shelf preserves existing copies")
 
 print("bookorbit_dashboard_starter_navigation_test.lua: ok")

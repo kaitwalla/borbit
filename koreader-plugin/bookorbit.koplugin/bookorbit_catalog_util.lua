@@ -86,12 +86,6 @@ CatalogUtil.READ_STATUS_LABELS = {
     abandoned = _("Abandoned"),
 }
 
-function CatalogUtil.readStatusFilterLabel(status)
-    if status == "finished" then return _("Finished") end
-    if status == "unstarted" then status = "unread" end
-    return CatalogUtil.READ_STATUS_LABELS[status] or _("All")
-end
-
 -- Read statuses the user can set from the catalog detail page. Kept in sync
 -- with the server's manual read-status enum.
 CatalogUtil.SETTABLE_READ_STATUSES = {

@@ -961,7 +961,7 @@ function BookOrbitCatalog:emptyBooksText()
     if params.q then
         return T(_("No books match \"%1\"."), tostring(params.q))
     end
-    if params.readStatus or params.genreId or params.format then
+    if params.readStatus or params.format then
         return _("No books match these filters.")
     end
     return _("No books here yet.")
@@ -1304,9 +1304,6 @@ function BookOrbitCatalog:filterSummary(query)
     if query.readStatus then
         table.insert(parts, self:readStatusFilterLabel(query.readStatus))
     end
-    if query.genreId then
-        table.insert(parts, self:listGenreLabel(query.genreId))
-    end
     if query.format then
         table.insert(parts, string.upper(query.format))
     end
@@ -1314,7 +1311,12 @@ function BookOrbitCatalog:filterSummary(query)
 end
 
 function BookOrbitCatalog:readStatusFilterLabel(read_status)
-    return CatalogUtil.readStatusFilterLabel(read_status)
+    for _, f in ipairs(READ_STATUS_FILTERS) do
+        if f.id == read_status then
+            return f.text
+        end
+    end
+    return _("All")
 end
 
 function BookOrbitCatalog:formatFilterLabel(format)

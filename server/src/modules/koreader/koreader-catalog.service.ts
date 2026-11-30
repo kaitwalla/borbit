@@ -40,7 +40,6 @@ import type {
   KoreaderCatalogPreviewBook,
   KoreaderCatalogProgress,
   KoreaderCatalogRatingResult,
-  KoreaderCatalogReadStatusFilter,
   KoreaderCatalogReadStatusResult,
   KoreaderCatalogRelatedBook,
   KoreaderCatalogRelatedSection,
@@ -445,8 +444,6 @@ export class KoreaderCatalogService {
         return this.getAuthorsSection(user, query, await this.resolveVisibility(user));
       case 'series':
         return this.getSeriesSection(user, query, await this.resolveVisibility(user));
-      case 'genres':
-        return this.getGenresSection(user, query, await this.resolveVisibility(user));
       default:
         throw new BadRequestException('Unknown catalog section');
     }
@@ -485,7 +482,7 @@ export class KoreaderCatalogService {
     const [progressMap, statusMap, seriesSummary] = await Promise.all([
       this.findBestProgressMap(user.id, bookIds),
       this.userBookStatusService.findByBookIds(user.id, bookIds),
-      filters.seriesId !== undefined || filters.series ? this.computeSeriesSummary(user, filters, total) : Promise.resolve(null),
+      filters.seriesId !== undefined || filters.series ? this.computeSeriesSummary(user, filters) : Promise.resolve(null),
     ]);
 
     const items = entries.map((entry) => this.mapBookListItem(entry, progressMap.get(entry.id) ?? null, statusMap.get(entry.id)?.status ?? null));
@@ -678,7 +675,6 @@ export class KoreaderCatalogService {
       `q=${filters.q ?? ''}`,
       `readStatus=${filters.readStatus ?? ''}`,
       `format=${filters.format ?? ''}`,
-      ...(filters.genreId !== undefined ? [`genreId=${filters.genreId}`] : []),
       `device=${query.deviceId ?? ''}`,
       ...(query.variant ? [`variant=${query.variant}`] : []),
     ];
@@ -959,28 +955,6 @@ export class KoreaderCatalogService {
     };
   }
 
-  private async getGenresSection(
-    user: RequestUser,
-    query: KoreaderCatalogSectionQuery,
-    visibility: CatalogVisibility,
-  ): Promise<KoreaderCatalogSectionResponse> {
-    const size = query.size ?? 20;
-    const offset = query.offset ?? ((query.page ?? 1) - 1) * size;
-    this.assertPaginationWindow(offset);
-    const genres = await this.opdsBookService.getVisibleGenrePage(
-      user.id,
-      { q: query.q, offset, limit: size + 1, ...this.narrowing(visibility) },
-      user.isSuperuser,
-      user.contentFilters,
-    );
-    const items: KoreaderCatalogEntry[] = genres.slice(0, size).map((genre) => ({
-      id: String(genre.id),
-      title: genre.name,
-      section: 'genres',
-    }));
-    return this.buildSectionPage('genres', items, Math.floor(offset / size) + 1, genres.length > size, query, size);
-  }
-
   private async getAuthorsSection(
     user: RequestUser,
     query: KoreaderCatalogSectionQuery,
@@ -1176,7 +1150,7 @@ export class KoreaderCatalogService {
       collectionId?: number;
       series?: string;
       seriesId?: number;
-      readStatus?: KoreaderCatalogReadStatusFilter;
+      readStatus?: 'unread' | 'reading' | 'finished';
     },
     visibility: CatalogVisibility,
   ): Promise<number> {
@@ -1186,7 +1160,7 @@ export class KoreaderCatalogService {
   // `total` keeps counting the page's own filters, read status included, while
   // `finished` and `reading` count the series regardless of the page's read
   // status filter. One query covers all three.
-  private async computeSeriesSummary(user: RequestUser, filters: CatalogBookFilters, filteredTotal: number): Promise<KoreaderCatalogSeriesSummary> {
+  private async computeSeriesSummary(user: RequestUser, filters: CatalogBookFilters): Promise<KoreaderCatalogSeriesSummary> {
     const { readStatus, ...scope } = filters;
     const summary = await this.opdsBookService.summarizeBooks(user.id, scope, 0, user.isSuperuser, user.contentFilters);
     const total =
@@ -1196,9 +1170,7 @@ export class KoreaderCatalogService {
           ? summary.finished
           : readStatus === 'unread'
             ? summary.total - summary.reading - summary.finished
-            : readStatus
-              ? filteredTotal
-              : summary.total;
+            : summary.total;
     return { total, finished: summary.finished, reading: summary.reading };
   }
 
@@ -1544,9 +1516,8 @@ export class KoreaderCatalogService {
     series?: string;
     seriesId?: number;
     q?: string;
-    readStatus?: KoreaderCatalogReadStatusFilter;
+    readStatus?: 'unread' | 'reading' | 'finished';
     format?: string;
-    genreId?: number;
     ids?: number[];
     excludeIds?: number[];
     excludeAudioOnly?: boolean;
@@ -1561,7 +1532,6 @@ export class KoreaderCatalogService {
       ...(query.series ? { series: query.series } : {}),
       ...(query.q?.trim() ? { q: query.q.trim() } : {}),
       ...(query.readStatus ? { readStatus: query.readStatus } : {}),
-      ...(query.genreId !== undefined ? { genreId: query.genreId } : {}),
       ...(query.format?.trim() ? { format: query.format.trim().toLowerCase() } : {}),
       ...(query.ids ? { ids: query.ids } : {}),
       ...('excludeIds' in query && query.excludeIds?.length ? { excludeIds: query.excludeIds } : {}),
@@ -1647,7 +1617,6 @@ export class KoreaderCatalogService {
       'order',
       'q',
       'readStatus',
-      'genreId',
       'format',
       'ids',
       'libraryId',

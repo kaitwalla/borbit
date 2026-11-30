@@ -162,19 +162,6 @@ describe('OpdsBookService', () => {
     expect(searchSpy).toHaveBeenCalledWith('arrakis');
   });
 
-  it('intersects a genre and an exact status inside the user’s library scope', async () => {
-    const { service } = makeService();
-    const query = vi.spyOn(testable(service), 'paginatedBookQuery').mockResolvedValue({ entries: [], total: 0 });
-
-    await service.getBooksPage(7, 'title_asc', 1, 20, { libraryId: 2, genreId: 99, readStatus: 'on_hold' });
-
-    const { sql, params } = renderSql(query.mock.calls[0]![0]);
-    expect(sql).toContain('"books"."library_id"');
-    expect(sql).toContain('"book_genres"."genre_id"');
-    expect(sql).toContain('"user_book_status"."user_id"');
-    expect(params).toEqual(expect.arrayContaining([2, 99, 7, 'on_hold']));
-  });
-
   it('pages the bulk manifest by book id and reports whether more rows follow', async () => {
     const { service } = makeService();
     vi.spyOn(service, 'getAccessibleLibraryIds').mockResolvedValue([1]);

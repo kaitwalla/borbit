@@ -11,26 +11,18 @@ import {
   authors,
   bookAuthors,
   bookFiles,
-  bookGenres,
   bookMetadata,
   bookSeries,
   bookSeriesMemberships,
   books,
   collectionBooks,
-  genres,
   smartScopes,
   libraries,
   readingProgress,
   userBookStatus,
 } from '../../db/schema';
 import { BookQueryBuilder } from '../book/book-query-builder.service';
-import {
-  isAudioFormat,
-  type ContentFilterRules,
-  type GroupRule,
-  type KoreaderCatalogReadStatusFilter,
-  type MetadataSeriesMembership,
-} from '@bookorbit/types';
+import { isAudioFormat, type ContentFilterRules, type GroupRule, type MetadataSeriesMembership } from '@bookorbit/types';
 import { rankFileRowsByBook, rankFilesByFormatPriority } from '../../common/utils/primary-file-selection.utils';
 import { buildContentFilterClauses } from '../../common/utils/content-filter-sql.utils';
 import { excludeAudioOnlyBooks } from '../../common/utils/audio-only-book-sql.utils';
@@ -47,9 +39,8 @@ type OpdsBookFilters = {
   series?: string;
   seriesId?: number;
   q?: string;
-  readStatus?: KoreaderCatalogReadStatusFilter;
+  readStatus?: 'unread' | 'reading' | 'finished';
   format?: string;
-  genreId?: number;
   ids?: number[];
   // Books to leave out however many there are, such as those already on a reader's device.
   excludeIds?: number[];
@@ -391,8 +382,6 @@ export class OpdsBookService {
       const narrowed = [where];
       if (filters.excludeIds?.length) narrowed.push(this.excludeBookIdsClause(filters.excludeIds));
       if (filters.excludeAudioOnly) narrowed.push(excludeAudioOnlyBooks());
-      if (filters.genreId !== undefined) narrowed.push(this.genreClause(filters.genreId));
-      if (filters.readStatus) narrowed.push(this.buildReadStatusClause(userId, filters.readStatus));
       return { where: and(...narrowed)! };
     }
 
@@ -428,8 +417,6 @@ export class OpdsBookService {
       }
     }
 
-    if (filters?.genreId !== undefined) clauses.push(this.genreClause(filters.genreId));
-
     if (filters?.readStatus) {
       clauses.push(this.buildReadStatusClause(userId, filters.readStatus));
     }
@@ -446,33 +433,6 @@ export class OpdsBookService {
     if (filters?.excludeAudioOnly) clauses.push(excludeAudioOnlyBooks());
 
     return { where: and(...clauses)!, contextSeries: seriesFilter };
-  }
-
-  private genreClause(genreId: number): SQL {
-    return sql`${books.id} IN (SELECT ${bookGenres.bookId} FROM ${bookGenres} WHERE ${bookGenres.genreId} = ${genreId})`;
-  }
-
-  async getVisibleGenrePage(
-    userId: number,
-    options: CatalogVisibilityOptions & { q?: string; offset: number; limit: number },
-    isSuperuser = false,
-    contentFilters?: ContentFilterRules,
-  ): Promise<{ id: number; name: string }[]> {
-    const scope = await this.buildCatalogScope(userId, { excludeAudioOnly: options.excludeAudioOnly }, isSuperuser, contentFilters);
-    if (!scope) return [];
-    const containsVisibleBook = this.db
-      .select({ id: bookGenres.bookId })
-      .from(bookGenres)
-      .innerJoin(books, eq(books.id, bookGenres.bookId))
-      .where(and(eq(bookGenres.genreId, genres.id), scope.where));
-    const q = options.q?.trim();
-    return this.db
-      .select({ id: genres.id, name: genres.name })
-      .from(genres)
-      .where(and(exists(containsVisibleBook), q ? accentInsensitiveIlike(genres.name, buildSearchPattern(q)) : undefined))
-      .orderBy(genres.name)
-      .offset(options.offset)
-      .limit(options.limit);
   }
 
   // One bound array however long the list: a parameter per id would run into Postgres's
@@ -612,14 +572,11 @@ export class OpdsBookService {
       .sort((a, b) => (idOrder.get(a.id) ?? 0) - (idOrder.get(b.id) ?? 0));
   }
 
-  private buildReadStatusClause(userId: number, readStatus: KoreaderCatalogReadStatusFilter): SQL {
+  private buildReadStatusClause(userId: number, readStatus: 'unread' | 'reading' | 'finished'): SQL {
     if (readStatus === 'unread') {
       return sql`${books.id} NOT IN (SELECT ${userBookStatus.bookId} FROM ${userBookStatus} WHERE ${userBookStatus.userId} = ${userId} AND ${userBookStatus.status} IN ${ACTIVE_READ_STATUSES})`;
     }
-    if (readStatus === 'unstarted') {
-      return sql`${books.id} NOT IN (SELECT ${userBookStatus.bookId} FROM ${userBookStatus} WHERE ${userBookStatus.userId} = ${userId} AND ${userBookStatus.status} <> 'unread')`;
-    }
-    const statuses = readStatus === 'reading' || readStatus === 'finished' ? READ_STATUS_BUCKETS[readStatus] : [readStatus];
+    const statuses = READ_STATUS_BUCKETS[readStatus];
     return sql`${books.id} IN (SELECT ${userBookStatus.bookId} FROM ${userBookStatus} WHERE ${userBookStatus.userId} = ${userId} AND ${userBookStatus.status} IN ${statuses})`;
   }
 

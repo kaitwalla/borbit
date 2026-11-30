@@ -158,22 +158,12 @@ describe('KoreaderCatalogBooksSearchDto', () => {
       order: 'asc',
       buckets: '1',
       libraryId: '7',
-      readStatus: 'on_hold',
-      genreId: '31',
+      readStatus: 'unread',
       excludeIds: '9,4,9,x',
     });
 
     await expect(validate(dto)).resolves.toHaveLength(0);
-    expect(dto).toMatchObject({
-      page: 2,
-      size: 12,
-      sort: 'title',
-      buckets: true,
-      libraryId: 7,
-      readStatus: 'on_hold',
-      genreId: 31,
-      excludeIds: [9, 4],
-    });
+    expect(dto).toMatchObject({ page: 2, size: 12, sort: 'title', buckets: true, libraryId: 7, readStatus: 'unread', excludeIds: [9, 4] });
   });
 
   it('accepts the exclusion as a JSON array too, and leaves it unset when absent', async () => {

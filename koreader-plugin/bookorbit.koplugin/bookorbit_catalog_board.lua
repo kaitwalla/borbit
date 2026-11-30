@@ -32,7 +32,6 @@ local BoardMetrics = require("bookorbit_board_metrics")
 local BoardStore = require("bookorbit_board_store")
 local BoardUI = require("bookorbit_board_ui")
 local BoardWidgets = require("bookorbit_board_widgets")
-local Capabilities = require("bookorbit_capabilities")
 local CatalogWidgets = require("bookorbit_catalog_widgets")
 
 local Screen = Device.screen
@@ -1017,30 +1016,13 @@ end
 
 function CatalogBoard:boardDownloadWanted(label)
     self:refreshOnDevice()
-    self:runConnected(function()
-        self:listEnsureCapabilities()
-        local known = Capabilities.cached(self.client)
-        if known and not known.catalogLibraryFilters then
-            require("bookorbit_toast").error(_("Needs a newer server."))
-            return
-        end
-
-        local params = { readStatus = "want_to_read", sort = "title" }
-        local body, err = self:fetch(_("Opening books…"), function()
-            return self.client:catalogBooks({ readStatus = params.readStatus, sort = params.sort, size = 1 })
-        end)
-        if not body then
-            if err ~= "cancelled" then self:showRetry(err, function() self:boardDownloadWanted(label) end) end
-            return
-        end
-        self:confirmBulkSource({
-            kind = "filter",
-            label = label,
-            total = body.total,
-            params = params,
-            missing_only = true,
-        })
-    end)
+    self:confirmBulkSource({
+        kind = "filter",
+        label = label,
+        params = { readStatus = "unread", sort = "title" },
+        required_status = "want_to_read",
+        missing_only = true,
+    })
 end
 
 function CatalogBoard:boardShuffle()
