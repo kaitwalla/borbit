@@ -56,16 +56,23 @@ local function planBody(page, w)
     end
     local BookPeek = require("bookorbit_book_peek")
     local folder = catalog:getCurrentDownloadDir()
+    local missing_only = source and source.missing_only
     local how = {
         MenuUI.row(iw, { icon = "folder-open", label = _("Folder"), sub = BookPeek.folderLabel(folder) or folder, sub_data = true, chevron = true, action = { kind = "folder" } }),
         MenuUI.row(iw, { icon = "file-text", label = _("Format"), sub = catalog:bulkFormatPreset().label, chevron = true, action = { kind = "format" } }),
-        MenuUI.row(iw, { icon = "files", label = _("Files already there"), sub = catalog:bulkExistingPolicy().label, chevron = true, action = { kind = "existing" } }),
+        MenuUI.row(iw, {
+            icon = "files",
+            label = _("Files already there"),
+            sub = missing_only and _("Skip existing") or catalog:bulkExistingPolicy().label,
+            chevron = not missing_only,
+            action = not missing_only and { kind = "existing" } or nil,
+        }),
         MenuUI.row(iw, { icon = "headphones", label = _("Read-aloud EPUBs"), sub = catalog:bulkDeliveryLabel(), chevron = true, action = { kind = "delivery" } }),
     }
     table.insert(items, DialogUI.section(w, _("How"), MenuUI.group(w, how)))
     if plan.settings_only then return items end
 
-    if catalog:bulkExistingPolicy().id == "overwrite" then
+    if not missing_only and catalog:bulkExistingPolicy().id == "overwrite" then
         table.insert(items, DialogUI.warn(w, _("Files already there are replaced"), _("Replacing a book can move its place and highlights. Each old file stays until its new copy is complete.")))
     end
     local skips = source and source.known_skips

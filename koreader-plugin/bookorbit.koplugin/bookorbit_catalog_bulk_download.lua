@@ -57,7 +57,7 @@ local MAX_EMPTY_PAGES = 50
 -- The manifest route takes filters only; sort and paging inputs belong to the
 -- interactive listing and are rejected by the endpoint.
 local MANIFEST_FILTER_KEYS = {
-    "q", "readStatus", "format", "libraryId", "collectionId", "smartScopeId", "author", "series", "seriesId",
+    "q", "readStatus", "genreId", "format", "libraryId", "collectionId", "smartScopeId", "author", "series", "seriesId",
 }
 
 local function pathKey(path)
@@ -492,6 +492,7 @@ function CatalogBulkDownload.install(Catalog)
             books = books,
             known_skips = self:bulkCountKnownSkips(books),
             clear_selection = opts and opts.clear_selection == true,
+            missing_only = opts and opts.missing_only == true,
         })
     end
 
@@ -512,6 +513,7 @@ function CatalogBulkDownload.install(Catalog)
 
     function Catalog:bulkSourceKey(source)
         local prefix = source.account_key and (source.account_key .. "|" .. tostring(source.variant) .. "|") or ""
+        if source.missing_only then prefix = prefix .. "missing|" end
         if source.kind == "ids" then
             return prefix .. "ids|" .. idListKey(source.ids)
         end
@@ -521,6 +523,11 @@ function CatalogBulkDownload.install(Catalog)
     function Catalog:startBulkSource(source)
         if self.bulk_running then
             Toast.show(_("A bulk download is already running."), { icon = "hourglass" })
+            return
+        end
+
+        if source.missing_only and not self:refreshOnDevice() then
+            Toast.show(_("Still checking which books are on this device"), { icon = "hourglass", timeout = 3 })
             return
         end
 
@@ -967,7 +974,8 @@ function CatalogBulkDownload.install(Catalog)
     function Catalog:bulkProcessBook(ctx, book)
         self:bulkShowStatus(ctx, _("Checking book..."), book, ctx.index % 5 == 0)
 
-        if not (ctx.source and ctx.source.variant) and self:isOnDevice(book) then
+        local missing_only = ctx.source and ctx.source.missing_only
+        if (missing_only or not (ctx.source and ctx.source.variant)) and self:isOnDevice(book) then
             ctx.counts.skipped_on_device = ctx.counts.skipped_on_device + 1
             self:bulkShowStatus(ctx, _("Already on device - skipping"), book, ctx.index % 5 == 0)
             return
@@ -995,6 +1003,12 @@ function CatalogBulkDownload.install(Catalog)
                 self:bulkShowStatus(ctx, _("Already on device - skipping"), detail, true)
                 return
             end
+        end
+
+        if missing_only and self:detailReadPath(detail) then
+            ctx.counts.skipped_on_device = ctx.counts.skipped_on_device + 1
+            self:bulkShowStatus(ctx, _("Already on device - skipping"), detail, true)
+            return
         end
 
         local file = self:bulkChooseFile(detail, ctx.resumed)
@@ -1026,7 +1040,7 @@ function CatalogBulkDownload.install(Catalog)
             end
         end
 
-        if lfs.attributes(local_path) and self:bulkExistingPolicy().id == "skip" then
+        if lfs.attributes(local_path) and (missing_only or self:bulkExistingPolicy().id == "skip") then
             ctx.counts.skipped_existing = ctx.counts.skipped_existing + 1
             table.insert(ctx.existing_files, { book_id = book_id, title = bookTitle(detail), path = local_path })
             logger.warn("BookOrbit: existing destination skipped", book_id, local_path)
@@ -1360,7 +1374,9 @@ function CatalogBulkDownload.install(Catalog)
         end
 
         local summary = self:bulkSummary(ctx)
-        summary.on_retry = function() self:confirmBulkBooks(ctx.failed_books, _("Failed downloads")) end
+        summary.on_retry = function()
+            self:confirmBulkBooks(ctx.failed_books, _("Failed downloads"), { missing_only = ctx.source and ctx.source.missing_only })
+        end
         local sheet = ctx.progress_sheet
         ctx.progress_sheet = nil
         if not sheet or sheet.closed then sheet = BulkSheet.openProgress(self, ctx) end

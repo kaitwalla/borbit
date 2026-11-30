@@ -1,5 +1,4 @@
--- The detail page's status sheet is the only place a device can undo its own
--- status write, so Unread has to be among the statuses a device may set.
+-- Both the detail page and the title action menu need to offer Unread.
 
 package.path = "koreader-plugin/bookorbit.koplugin/?.lua;koreader-plugin/spec/?.lua;" .. package.path
 
@@ -71,7 +70,6 @@ package.loaded["bookorbit_catalog_widgets"] = { focusable = identity }
 package.loaded["bookorbit_detail_view"] = {}
 
 local CatalogUtil = require("bookorbit_catalog_util")
-local CatalogDetail = require("bookorbit_catalog_detail")
 
 local function assertEqual(actual, expected, label)
     if actual ~= expected then
@@ -97,5 +95,37 @@ assertEqual(settable.abandoned ~= nil, true, "abandoned stays settable")
 assertEqual(settable.rereading, nil, "rereading is server-derived, not device-settable")
 assertEqual(settable.skimmed, nil, "skimmed is not offered on the device")
 assertEqual(#CatalogUtil.SETTABLE_READ_STATUSES, 6, "no other status leaked into the dialog")
+
+local BookPeek = require("bookorbit_book_peek")
+local book = { id = 17, title = "Dune", readStatus = "reading" }
+local path, saved_status, downloaded, removed
+local catalog = {
+    refreshOnDevice = function() end,
+    detailReadPath = function() return path end,
+    applyReadStatus = function(_, target, status)
+        assertEqual(target, book, "status applies to the held book")
+        saved_status = status
+    end,
+    downloadBookFromCatalog = function(_, target) downloaded = target end,
+    removeCatalogFile = function(_, file) removed = file end,
+}
+
+BookPeek.open(catalog, book)
+assertEqual(last_dialog.title, "Dune", "the held title names the menu")
+assertEqual(last_dialog.buttons[2][1].text, "Download", "a title without a local file can be downloaded")
+last_dialog.buttons[2][1].callback()
+assertEqual(downloaded, book, "Download targets the held book")
+
+path = "/books/dune.epub"
+BookPeek.open(catalog, book)
+assertEqual(last_dialog.buttons[2][1].text, "Remove download", "a local copy can be removed")
+last_dialog.buttons[2][1].callback()
+assertEqual(removed, path, "Remove download targets that copy")
+
+BookPeek.open(catalog, book)
+last_dialog.buttons[1][1].callback()
+assertEqual(last_dialog.title, "Set status", "Set status opens the status picker")
+last_dialog.buttons[1][1].callback()
+assertEqual(saved_status, "unread", "Unread clears the held title's status")
 
 print("bookorbit_catalog_status_options_test.lua: ok")

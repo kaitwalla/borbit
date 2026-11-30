@@ -297,6 +297,7 @@ function CatalogDownload.install(Catalog)
                 if self.markStackDirty then self:markStackDirty() end
                 local on_catalog_page = (self.bookMode and self:bookMode())
                     or (self.dashboardMode and self:dashboardMode())
+                    or (self.current_context and self.current_context.kind == "search")
                 if self.detailMode and self:detailMode() then
                     self:refreshDetailView()
                 elseif self.updateItems and on_catalog_page then

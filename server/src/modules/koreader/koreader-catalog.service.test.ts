@@ -191,6 +191,7 @@ function makeService(
     }),
     summarizeBooks: vi.fn().mockResolvedValue({ total: 99, reading: 0, finished: 0, previews: [] }),
     getBookJumpBuckets: vi.fn().mockResolvedValue([]),
+    getVisibleGenrePage: vi.fn().mockResolvedValue([]),
     findVisibleAuthor: vi.fn().mockResolvedValue(null),
     getBooksPage: vi.fn().mockResolvedValue({ entries: [], total: 0 }),
     countBooks: vi.fn().mockResolvedValue(99),
@@ -813,7 +814,7 @@ describe('KoreaderCatalogService', () => {
     expect(result.discover[0]).toEqual(expect.objectContaining({ id: 33, title: 'Frankenstein' }));
   });
 
-  it('forwards read-status, format, and id filters to the books query', async () => {
+  it('forwards read-status, genre, format, and id filters to the books query', async () => {
     const { service, opdsBookService } = makeService();
     const user = makeUser({ id: 4 });
 
@@ -821,7 +822,8 @@ describe('KoreaderCatalogService', () => {
       page: 1,
       size: 20,
       sort: 'recently_read',
-      readStatus: 'reading',
+      readStatus: 'want_to_read',
+      genreId: 9,
       format: 'EPUB',
       ids: [3, 1, 2],
     });
@@ -832,10 +834,25 @@ describe('KoreaderCatalogService', () => {
       'last_read',
       1,
       20,
-      { readStatus: 'reading', format: 'epub', ids: [3, 1, 2] },
+      { readStatus: 'want_to_read', genreId: 9, format: 'epub', ids: [3, 1, 2] },
       false,
       user.contentFilters,
     );
+  });
+
+  it('paginates genre choices for the requesting user', async () => {
+    const { service, opdsBookService } = makeService();
+    const user = makeUser({ id: 4 });
+    opdsBookService.getVisibleGenrePage.mockResolvedValueOnce([
+      { id: 9, name: 'Science Fiction' },
+      { id: 10, name: 'Social Science' },
+    ]);
+
+    const page = await service.getSectionEntries(user, 'genres', { page: 2, size: 1, q: 'science' });
+
+    expect(opdsBookService.getVisibleGenrePage).toHaveBeenCalledWith(4, { q: 'science', offset: 1, limit: 2 }, false, user.contentFilters);
+    expect(page.items).toEqual([{ id: '9', title: 'Science Fiction', section: 'genres' }]);
+    expect(page.nextUrl).toBe('/api/v1/koreader/plugin/catalog/sections/genres?page=3&q=science&size=1');
   });
 
   it('starts a book page at an offset, so a new page size keeps the same first book', async () => {
@@ -1932,11 +1949,11 @@ describe('KoreaderCatalogService', () => {
       const { service, opdsBookService } = makeService();
       const user = makeUser({ id: 7 });
 
-      await service.getBulkManifest(user, makeQuery({ q: 'dune', readStatus: 'reading', size: 25 }));
+      await service.getBulkManifest(user, makeQuery({ q: 'dune', readStatus: 'reading', genreId: 9, size: 25 }));
 
       expect(opdsBookService.getBookManifestPage).toHaveBeenCalledWith(
         7,
-        { filters: { q: 'dune', readStatus: 'reading' }, afterId: undefined, limit: 25 },
+        { filters: { q: 'dune', readStatus: 'reading', genreId: 9 }, afterId: undefined, limit: 25 },
         false,
         user.contentFilters,
       );

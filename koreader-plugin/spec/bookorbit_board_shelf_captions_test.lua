@@ -39,7 +39,7 @@ package.loaded["bookorbit_board_ui"] = {
     space = function(w, h) return node(w or 0, h or 0) end,
     flex = function() return node(0, 0) end,
     cover = function(_, w, h) assert(w > 0 and h > 0) return node(w, h) end,
-    hit = function(child) return child end,
+    hit = function(child, action) child.action = action; return child end,
     spread = function(w, left, right, h) return node(w, h, { left, right }) end,
     vstack = function(options, items) return stack(options, items, true) end,
     hstack = function(options, items) return stack(options, items, false) end,
@@ -61,6 +61,12 @@ for _, scale in ipairs(Metrics.UI_SCALES) do
             end
             visit(result)
             assert(labels[book.title], source .. " must retain book titles at " .. scale)
+            if source == "want-to-read" then
+                local action = result.children[1].children[2]
+                assert(action.label == "Download all" and action.action.kind == "shelf-download-wanted")
+            else
+                assert(not labels["Download all"], "other shelves keep their current actions")
+            end
             local cards = result.children[3].children
             for _, card in ipairs(cards) do
                 assert(#card.children == 3, "shelf cards contain only a cover, gap and title")

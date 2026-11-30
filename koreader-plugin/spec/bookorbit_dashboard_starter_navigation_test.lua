@@ -166,4 +166,45 @@ assertEqual(catalog.settings.catalog_board.started, true, "pressing focused Star
 assertEqual(catalog.current_context.board_page, 1, "the started dashboard opens on its first page")
 assertEqual(catalog.refreshes, 1, "the started dashboard replaces the chooser")
 
+local tapped, held, edited
+function catalog:boardRun(action) tapped = action end
+function catalog:boardEditing() return false end
+function catalog:boardEnterEdit(index) edited = index end
+function catalog:showBookActionSheetForEntry(action) held = action.book end
+
+local title = { id = 10, title = "Dune" }
+local title_area = {}
+local tile = catalog:boardRegion(function() return widget(100, 100) end, { kind = "books" })
+tile.item.index = 3
+tile.hits = { { hold_only = true, action = { kind = "book-actions", book = title }, dimen = title_area } }
+local on_title = { pos = { intersectWith = function(_, dimen) return dimen == title_area end } }
+local on_background = { pos = { intersectWith = function() return false end } }
+tile:onTapSelect(nil, on_title)
+assertEqual(tapped.kind, "books", "a hold target preserves the widget's tap action")
+tile:onHoldSelect(nil, on_title)
+assertEqual(held, title, "holding the title reaches that book's actions")
+assertEqual(edited, nil, "holding a title keeps the board out of edit mode")
+tile:onHoldSelect(nil, on_background)
+assertEqual(edited, 3, "holding a widget's background still edits that widget")
+
+local source
+catalog.boardRun = nil
+catalog.client = {
+    catalogBooks = function(_, query)
+        assertEqual(query.readStatus, "want_to_read", "only Want to read books qualify")
+        assertEqual(query.size, 1, "the plan needs only the total")
+        return { total = 31 }
+    end,
+}
+function catalog:refreshOnDevice() end
+function catalog:runConnected(fn) fn() end
+function catalog:listEnsureCapabilities() end
+function catalog:fetch(_, fn) return fn() end
+function catalog:confirmBulkSource(value) source = value end
+catalog:boardRun({ kind = "shelf-download-wanted", label = "Want to read" })
+assertEqual(source.kind, "filter", "the shelf starts a catalog-wide bulk run")
+assertEqual(source.total, 31, "confirmation counts the whole list, beyond the previews")
+assertEqual(source.params.readStatus, "want_to_read", "the run retains the exact status")
+assertEqual(source.missing_only, true, "the shelf preserves existing copies")
+
 print("bookorbit_dashboard_starter_navigation_test.lua: ok")

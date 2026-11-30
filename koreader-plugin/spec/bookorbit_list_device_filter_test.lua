@@ -7,6 +7,15 @@ for _, name in ipairs({ "device", "ui/widget/infomessage", "ui/network/manager",
     "datetime", "logger", "bookorbit_board_data", "bookorbit_board_metrics",
     "bookorbit_capabilities", "bookorbit_list_cache", "bookorbit_list_data",
     "bookorbit_list_pages", "bookorbit_list_view" }) do package.loaded[name] = {} end
+local supports_library_filters = false
+package.loaded["bookorbit_capabilities"].cached = function()
+    return { catalogLibraryFilters = supports_library_filters }
+end
+local dialog
+package.loaded["ui/widget/buttondialog"] = { new = function(_, opts) return opts end }
+package.loaded["ui/uimanager"].show = function(_, widget) dialog = widget end
+package.loaded["ui/uimanager"].close = function() dialog = nil end
+
 local Lists = require("bookorbit_catalog_lists")
 local captured
 local catalog = setmetatable({ on_device = { [2] = "second", [1] = "first" } }, { __index = Lists })
@@ -70,4 +79,33 @@ assert(opened_downloads and catalog.current_context.list_sheet == nil,
     "download entry closes the list sheet before opening scoped actions")
 catalog:listRun({ kind = "select-menu" })
 assert(opened_selection, "selection menu opens page and clear actions")
+supports_library_filters = true
+function catalog:updateItems() end
+function catalog:fetch(_, fn) return fn() end
+catalog.client = {
+    catalogSection = function(_, section, params)
+        assert(section == "genres" and params.page == 1 and params.size == 6)
+        return { items = { { id = "17", title = "Science Fiction" } } }
+    end,
+}
+catalog.current_context = { kind = "books", title = "Library", params = { sort = "title" } }
+catalog:listOpenSheet("sort")
+local sheet = catalog.current_context.list_sheet
+model = catalog:listSortSheetModel(sheet)
+assert(model.rows[1].label == "Status" and model.rows[2].label == "Genre")
+catalog:listRun(model.rows[1].action)
+local choices = catalog:listSortSheetModel(sheet).options
+assert(choices[3].value == "want_to_read", "the Library offers the status set by the quick actions menu")
+catalog:listRun({ kind = "sheet-pick", value = choices[3].value })
+catalog:listRun(model.rows[2].action)
+assert(dialog.buttons[2][1].text == "Science Fiction")
+dialog.buttons[2][1].callback()
+assert(catalog:listSortSheetModel(sheet).rows[2].value == "Science Fiction", "the selected genre is shown while staged")
+catalog:listApplySheet()
+assert(captured.params.readStatus == "want_to_read" and captured.params.genreId == 17, "apply sends both filters")
+catalog:listReload({ page = 2 })
+assert(captured.params.readStatus == "want_to_read" and captured.params.genreId == 17, "paging keeps both filters")
+catalog:listRun({ kind = "clear-filters" })
+assert(captured.params.readStatus == nil and captured.params.genreId == nil, "clear removes both filters")
+
 print("bookorbit_list_device_filter_test.lua: ok")

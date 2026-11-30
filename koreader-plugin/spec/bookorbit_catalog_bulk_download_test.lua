@@ -409,6 +409,45 @@ assertEqual(allow_calls > 0, true, "completion releases standby")
 assertEqual(applied_library_versions[1], "lib-v1",
     "the manifest token feeds the shared library-version invalidation path")
 
+-- The Want to read shelf skips any local copy and keeps existing destinations,
+-- even when the bulk settings select a delivery variant and allow overwrites.
+resetRun()
+local old_refresh_on_device = Catalog.refreshOnDevice
+local old_fetch_preference = Catalog.fetchDeliveryPreference
+Catalog.refreshOnDevice = function() return true end
+Catalog.fetchDeliveryPreference = function() return "original" end
+Catalog.isOnDevice = function(_, book) return book.id == 1 end
+Catalog.detailReadPath = function(_, book) return book.id == 2 and "/downloads/elsewhere.epub" or nil end
+Catalog.settings.catalog_bulk_existing_policy = "overwrite"
+files["/downloads/Books/Book3.epub"] = { size = 42 }
+Catalog.client = makeClient{
+    capabilities = { "catalogBulkManifest" },
+    manifest = function(params)
+        assertEqual(params.readStatus, "want_to_read", "manifest enumeration retains the status scope")
+        if not params.cursor then
+            return {
+                items = { manifestBook(1, "hash1001"), manifestBook(2, "hash1002"), manifestBook(3, "hash1003") },
+                hasNext = true, nextCursor = "cursor-2", manifestVersion = "lib-v1",
+            }
+        end
+        return { items = { manifestBook(4, "hash1004") }, hasNext = false, manifestVersion = "lib-v1" }
+    end,
+}
+Catalog:startBulkSource{
+    kind = "filter", label = "Want to read", total = 4,
+    params = { readStatus = "want_to_read" }, missing_only = true,
+}
+drain()
+assertEqual(calls.manifest, 2, "the widget run downloads beyond the initial page")
+assertEqual(#transfers, 1, "local copies and existing destinations are skipped")
+assertEqual(transfers[1], "/downloads/Books/Book4.epub", "only the missing book downloads")
+assertEqual(files["/downloads/Books/Book3.epub"].size, 42, "the destination is preserved despite the overwrite preference")
+Catalog.settings.catalog_bulk_existing_policy = nil
+Catalog.refreshOnDevice = old_refresh_on_device
+Catalog.fetchDeliveryPreference = old_fetch_preference
+Catalog.isOnDevice = function() return false end
+Catalog.detailReadPath = nil
+
 -- The manifest filter is sent without the interactive listing's paging and
 -- sort inputs, which the endpoint rejects.
 resetRun()

@@ -26,7 +26,15 @@ export const KOREADER_CATALOG_SORTS = [
 
 export const KOREADER_CATALOG_SORT_ORDERS = ['asc', 'desc'] as const satisfies readonly KoreaderCatalogSortOrder[];
 
-export const KOREADER_CATALOG_READ_STATUS_FILTERS = ['unread', 'reading', 'finished'] as const satisfies readonly KoreaderCatalogReadStatusFilter[];
+export const KOREADER_CATALOG_READ_STATUS_FILTERS = [
+  'unread',
+  'unstarted',
+  'want_to_read',
+  'reading',
+  'on_hold',
+  'finished',
+  'abandoned',
+] as const satisfies readonly KoreaderCatalogReadStatusFilter[];
 
 export const KOREADER_CATALOG_SECTION_SORTS = ['name', 'name_desc', 'books'] as const satisfies readonly KoreaderCatalogSectionSort[];
 
@@ -102,6 +110,12 @@ export class KoreaderCatalogBooksQueryDto {
   @IsOptional()
   @IsIn(KOREADER_CATALOG_READ_STATUS_FILTERS)
   readStatus?: KoreaderCatalogReadStatusFilter;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  genreId?: number;
 
   @IsOptional()
   @IsString()
@@ -204,6 +218,12 @@ export class KoreaderCatalogManifestQueryDto {
   @IsOptional()
   @IsIn(KOREADER_CATALOG_READ_STATUS_FILTERS)
   readStatus?: KoreaderCatalogReadStatusFilter;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  genreId?: number;
 
   @IsOptional()
   @IsString()

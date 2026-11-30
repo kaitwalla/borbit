@@ -582,6 +582,7 @@ local SERIES_SORTS = {
     { id = "recently_added", label = _("Added to library") },
 }
 local SHOW_IDS = { false, "unread", "reading", "finished" }
+local LIBRARY_STATUS_IDS = { false, "unstarted", "want_to_read", "reading", "on_hold", "finished", "abandoned" }
 
 local function seriesSorts(self)
     local known = Capabilities.cached(self.client) or {}
@@ -623,6 +624,7 @@ function CatalogLists:listOpenSheet(kind, focus)
                 sort = sort,
                 order = params.order or CatalogUtil.NATURAL_ORDER[sort] or "asc",
                 readStatus = params.readStatus,
+                genreId = params.genreId,
                 libraryId = list_kind ~= "seriespage" and params.libraryId or nil,
                 format = list_kind ~= "seriespage" and params.format or nil,
                 device = list_kind ~= "seriespage" and (context.on_device_filter and "on" or context.not_on_device_filter and "off") or nil,
@@ -660,6 +662,7 @@ function CatalogLists:listApplySheet()
         params.sort = s.sort
         params.order = s.order ~= (CatalogUtil.NATURAL_ORDER[s.sort] or "asc") and s.order or nil
         params.readStatus = s.readStatus or nil
+        params.genreId = s.genreId
         params.libraryId = s.libraryId
         params.format = s.format
         -- Until the device's books are known every book would read as missing,
@@ -765,7 +768,14 @@ function CatalogLists:listSortSheetModel(sheet)
         for i, id in ipairs(SHOW_IDS) do if (id or nil) == s.readStatus then show_index = i end end
         local library_label = _("All libraries")
         for _i, lib in ipairs(self:listLibraries()) do if tostring(lib.id) == tostring(s.libraryId) then library_label = lib.title end end
-        if sheet.pick == "library" then
+        if sheet.pick == "status" then
+            local options = {}
+            local selected = s.readStatus == "unread" and "unstarted" or s.readStatus
+            for _, status in ipairs(LIBRARY_STATUS_IDS) do
+                table.insert(options, { label = CatalogUtil.readStatusFilterLabel(status), value = status, on = (status or nil) == selected })
+            end
+            return { pick = true, title = _("Status"), options = options }
+        elseif sheet.pick == "library" then
             local options = { { label = _("All libraries"), value = false, on = s.libraryId == nil } }
             for _i, lib in ipairs(self:listLibraries()) do table.insert(options, { label = lib.title, value = tonumber(lib.id), on = tostring(lib.id) == tostring(s.libraryId) }) end
             return { pick = true, title = _("Library"), options = options }
@@ -785,18 +795,38 @@ function CatalogLists:listSortSheetModel(sheet)
             end
             return { pick = true, title = _("Format"), options = options }
         end
+        local rows = {
+            { icon = "bo-device", label = _("Device"), value = s.device == "on" and _("On this device") or s.device == "off" and _("Not on this device") or _("Any"), chevron = true, action = { kind = "sheet-open-pick", pick = "device" }, key = "device" },
+            { icon = "library", label = _("Library"), value = library_label, chevron = true, action = { kind = "sheet-open-pick", pick = "library" }, key = "library" },
+            { icon = "file-text", label = _("Format"), value = s.format and string.upper(s.format) or _("Any"), chevron = true, action = { kind = "sheet-open-pick", pick = "format" }, key = "format" },
+            { icon = "list-checks", label = _("Select books"), chevron = true, action = { kind = "select-start" }, key = "select" },
+            { icon = "download", label = _("Download..."), chevron = true, action = { kind = "download-actions" }, key = "download" },
+        }
+        local has_library_filters = (Capabilities.cached(self.client) or {}).catalogLibraryFilters == true
+        if has_library_filters then
+            table.insert(rows, 1, {
+                icon = "list-filter",
+                label = _("Status"),
+                value = CatalogUtil.readStatusFilterLabel(s.readStatus),
+                chevron = true,
+                action = { kind = "sheet-open-pick", pick = "status" },
+                key = "status",
+            })
+            table.insert(rows, 2, {
+                icon = "tag",
+                label = _("Genre"),
+                value = s.genreId and self:listGenreLabel(s.genreId) or _("Any"),
+                chevron = true,
+                action = { kind = "sheet-genre" },
+                key = "genre",
+            })
+        end
         return {
             title = _("Sort and filter"),
             sorts = { labels = { _("Title"), _("Author"), _.pgettext("Book field", "Series"), _("Added"), _("Read") }, selected = sort_index },
             order = { labels = order_labels, selected = (s.order or natural) == first_order and 1 or 2 },
-            shows = { labels = { _("All"), _("Unread"), _("Reading"), _("Finished") }, selected = show_index },
-            rows = {
-                { icon = "bo-device", label = _("Device"), value = s.device == "on" and _("On this device") or s.device == "off" and _("Not on this device") or _("Any"), chevron = true, action = { kind = "sheet-open-pick", pick = "device" }, key = "device" },
-                { icon = "library", label = _("Library"), value = library_label, chevron = true, action = { kind = "sheet-open-pick", pick = "library" }, key = "library" },
-                { icon = "file-text", label = _("Format"), value = s.format and string.upper(s.format) or _("Any"), chevron = true, action = { kind = "sheet-open-pick", pick = "format" }, key = "format" },
-                { icon = "list-checks", label = _("Select books"), chevron = true, action = { kind = "select-start" }, key = "select" },
-                { icon = "download", label = _("Download..."), chevron = true, action = { kind = "download-actions" }, key = "download" },
-            },
+            shows = not has_library_filters and { title = _("Status"), labels = { _("All"), _("Unread"), _("Reading"), _("Finished") }, selected = show_index } or nil,
+            rows = rows,
         }
     end
     local by_books = s.sort == "books"
@@ -880,6 +910,8 @@ function CatalogLists:listRun(action, region, hold)
             sheet.staged.filter = action.index == 2 and "reading" or action.index == 3 and "finished" or nil
         end
         return self:updateItems(nil, true)
+    elseif kind == "sheet-genre" and sheet then
+        return self:listShowGenrePicker(sheet, 1)
     elseif kind == "sheet-open-pick" and sheet then
         sheet.pick = action.pick
         if action.pick == "library" and not self.list_libraries then
@@ -890,7 +922,8 @@ function CatalogLists:listRun(action, region, hold)
         sheet.pick = nil
         return self:updateItems(nil, true)
     elseif kind == "sheet-pick" and sheet then
-        if sheet.pick == "library" then sheet.staged.libraryId = action.value or nil
+        if sheet.pick == "status" then sheet.staged.readStatus = action.value or nil
+        elseif sheet.pick == "library" then sheet.staged.libraryId = action.value or nil
         elseif sheet.pick == "device" then sheet.staged.device = action.value or nil
         elseif sheet.pick == "format" then sheet.staged.format = action.value or nil end
         sheet.pick = nil
@@ -983,7 +1016,7 @@ function CatalogLists:listRun(action, region, hold)
             if context.on_device_filter and context.title == _("On device") then context.title = _("Library") end
             context.on_device_filter = nil
             context.not_on_device_filter = nil
-            return self:listReload({ clear = { "readStatus", "format", "libraryId", "ids", "on_device_filter", "not_on_device_filter", "excludeIds" } })
+            return self:listReload({ clear = { "readStatus", "genreId", "format", "libraryId", "ids", "on_device_filter", "not_on_device_filter", "excludeIds" } })
         end
         return self:reloadSection(context.section, { page = 1, filter = false })
     elseif kind == "search-edit" then
@@ -997,6 +1030,77 @@ function CatalogLists:listRun(action, region, hold)
         if scope == "series" then return self:loadSection("series", { q = context.query }) end
         return
     end
+end
+
+function CatalogLists:listGenreLabel(id)
+    return (self.list_genre_names or {})[id] or _("Genre")
+end
+
+function CatalogLists:listShowGenrePicker(sheet, page, q)
+    self:runConnected(function()
+        local body, err = self:fetch(_("Loading genres…"), function()
+            return self.client:catalogSection("genres", { page = page, size = 6, q = q })
+        end)
+        if self:listSheetState() ~= sheet then return end
+        if not body then
+            if err ~= "cancelled" then self:showRetry(err, function()
+                if self:listSheetState() == sheet then self:listShowGenrePicker(sheet, page, q) end
+            end) end
+            return
+        end
+
+        local dialog
+        local function button(label, callback, enabled)
+            return { text = label, enabled = enabled, callback = function()
+                UIManager:close(dialog)
+                if self:listSheetState() == sheet then callback() end
+            end }
+        end
+        local buttons = { {
+            button(_("All genres"), function()
+                sheet.staged.genreId = nil
+                self:updateItems(nil, true)
+            end),
+            button(_("Search"), function()
+                require("bookorbit_text_entry").open{
+                    title = _("Search genres"),
+                    value = q or "",
+                    allow_empty = true,
+                    icon = "search",
+                    on_submit = function(value)
+                        if self:listSheetState() == sheet then self:listShowGenrePicker(sheet, 1, value) end
+                    end,
+                }
+            end),
+        } }
+        for _, genre in ipairs(body.items or {}) do
+            local id = tonumber(genre.id)
+            local label = genre.title .. (id == sheet.staged.genreId and " *" or "")
+            table.insert(buttons, { button(label, function()
+                self.list_genre_names = self.list_genre_names or {}
+                self.list_genre_names[id] = genre.title
+                sheet.staged.genreId = id
+                self:updateItems(nil, true)
+            end) })
+        end
+        if page > 1 or body.hasNext then
+            table.insert(buttons, {
+                button(_("Previous"), function() self:listShowGenrePicker(sheet, page - 1, q) end, page > 1),
+                button(_("Next"), function() self:listShowGenrePicker(sheet, page + 1, q) end, body.hasNext == true),
+            })
+        end
+        local title = _("Genre")
+        if q and q ~= "" then
+            if not next(body.items or {}) then
+                title = T(_("Nothing matches “%1”"), q)
+            else
+                title = T(_("%1 · %2"), title, q)
+            end
+        end
+        local ButtonDialog = require("ui/widget/buttondialog")
+        dialog = ButtonDialog:new{ title = title, buttons = buttons }
+        UIManager:show(dialog)
+    end)
 end
 
 function CatalogLists:listFetchLibraries(done)
@@ -1169,10 +1273,10 @@ function CatalogLists:listEmptyModel(kind, context)
     if query then
         return { icon = "search", title = T(_("Nothing matches “%1”"), query), body = _("Try fewer words, or search the whole library from the header."), action = nil }
     end
-    if context.not_on_device_filter and not (params.readStatus or params.format or params.libraryId) then
+    if context.not_on_device_filter and not (params.readStatus or params.genreId or params.format or params.libraryId) then
         return { icon = "bo-device", title = _("Every book here is on this device"), body = _("Books you have not downloaded appear here."), action = { label = _("Clear filters"), action = { kind = "clear-filters" } } }
     end
-    if params.readStatus or params.format or params.libraryId or context.on_device_filter or context.filter then
+    if params.readStatus or params.genreId or params.format or params.libraryId or context.on_device_filter or context.filter then
         return { icon = "list-filter", title = _("Nothing matches these filters"), body = _("Clear a filter to see more."), action = { label = _("Clear filters"), action = { kind = "clear-filters" } } }
     end
     if kind == "authors" then return { icon = "feather", title = _("No authors yet"), body = _("Authors appear here as books are added to your libraries.") } end
@@ -1204,9 +1308,10 @@ function CatalogLists:listToolbar(kind, context)
     if kind == "books" or kind == "reading" then
         local sort_label = self:listSortLabel(params)
         local show = params.readStatus
-        local show_label = show == "unread" and _("Unread") or show == "reading" and _("Reading") or show == "finished" and _("Finished") or _("All books")
+        local show_label = show and CatalogUtil.readStatusFilterLabel(show) or _("All books")
         local device_label = context.on_device_filter and _("On device") or context.not_on_device_filter and _("Not on device") or nil
         if device_label then show_label = show and (show_label .. " · " .. device_label) or device_label end
+        if params.genreId and not show and not device_label then show_label = self:listGenreLabel(params.genreId) end
         local lib_label = _("All libraries")
         if params.libraryId then
             for _i, lib in ipairs(self:listLibraries()) do if tostring(lib.id) == tostring(params.libraryId) then lib_label = lib.title end end
@@ -1214,7 +1319,7 @@ function CatalogLists:listToolbar(kind, context)
         end
         return {
             { icon = "arrow-up-down", label = sort_label, action = { kind = "sort-sheet", focus = "sort" }, key = "tb-sort" },
-            { icon = "list-filter", label = show_label, on = show ~= nil or device_label ~= nil, action = { kind = "sort-sheet", focus = "show" }, key = "tb-show" },
+            { icon = "list-filter", label = show_label, on = show ~= nil or device_label ~= nil or params.genreId ~= nil, action = { kind = "sort-sheet", focus = "show" }, key = "tb-show" },
             { icon = "library", label = lib_label, on = params.libraryId ~= nil, action = { kind = "sort-sheet", focus = "library" }, key = "tb-library" },
         }
     end

@@ -207,13 +207,13 @@ export interface TestKoreaderConnectionResult {
 }
 
 export type KoreaderCatalogSection =
-  "libraries" | "collections" | "smart-scopes" | "authors" | "series" | "search" | "recent" | "all-books" | "continue-reading";
+  "libraries" | "collections" | "smart-scopes" | "authors" | "series" | "genres" | "search" | "recent" | "all-books" | "continue-reading";
 
 export type KoreaderCatalogSort = "title" | "author" | "published" | "recently_added" | "recently_updated" | "recently_read" | "series";
 
 export type KoreaderCatalogSortOrder = "asc" | "desc";
 
-export type KoreaderCatalogReadStatusFilter = "unread" | "reading" | "finished";
+export type KoreaderCatalogReadStatusFilter = "unread" | "unstarted" | "want_to_read" | "reading" | "on_hold" | "finished" | "abandoned";
 
 // Read statuses the catalog detail page can set on a book. A subset of the
 // full ReadStatus enum, chosen for reading-device ergonomics. "unread" is the
@@ -606,7 +606,8 @@ export type KoreaderPluginCapability =
   | "catalogPublishedSort"
   | "sidecarState"
   | "annotationPendingBooks"
-  | "catalogBooksQuery";
+  | "catalogBooksQuery"
+  | "catalogLibraryFilters";
 
 export interface KoreaderPluginVersionInfo {
   pluginVersion: string;

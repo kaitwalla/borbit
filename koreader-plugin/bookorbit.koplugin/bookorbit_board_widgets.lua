@@ -17,6 +17,7 @@ local BoardData = require("bookorbit_board_data")
 local BoardStore = require("bookorbit_board_store")
 local BoardMetrics = require("bookorbit_board_metrics")
 local BoardUI = require("bookorbit_board_ui")
+local Capabilities = require("bookorbit_capabilities")
 local Dates = require("bookorbit_dates")
 
 local INK = BoardMetrics.INK
@@ -138,7 +139,7 @@ W.hero = function(ctx, w, hh)
                     local btn_d = math.min(px(tall and 48 or 52), ih)
                     local covers = {}
                     for i = 1, math.min(n, #picks) do
-                        table.insert(covers, cover(ctx, picks[i], cw, ch, { border = math.max(1, px(1)), border_col = INK.g6 }))
+                        table.insert(covers, BoardUI.bookHold(cover(ctx, picks[i], cw, ch, { border = math.max(1, px(1)), border_col = INK.g6 }), picks[i]))
                     end
                     local tw = math.max(1, iw - (n * cw + (n - 1) * g2) - btn_d - px(28))
                     local label = (ci == 1 and n ~= 3) and _("Picks from your library") or copy
@@ -167,7 +168,7 @@ W.hero = function(ctx, w, hh)
                     local cw = math.min(math.floor(ch * 2 / 3 + 0.5), math.floor((iw - (n - 1) * g2) / n))
                     local covers = {}
                     for i = 1, math.min(n, #picks) do
-                        table.insert(covers, cover(ctx, picks[i], cw, math.floor(cw * 1.5 + 0.5), { border = math.max(1, px(1)), border_col = INK.g6 }))
+                        table.insert(covers, BoardUI.bookHold(cover(ctx, picks[i], cw, math.floor(cw * 1.5 + 0.5), { border = math.max(1, px(1)), border_col = INK.g6 }), picks[i]))
                     end
                     local shuffle = BoardUI.box({ w = BoardUI.runs({ _("Shuffle") }, { s = 14 }):getSize().w + px(16) + px(13) + px(16) + px(8), h = btn_h, radius = math.floor(btn_h / 2), bg = INK.white },
                         hstack({ h = btn_h, gap = px(8) }, { space(px(13), 1), icon("shuffle", px(16), { sw = 2.25 }), text(_("Shuffle"), { s = 14, b = true }) }))
@@ -225,13 +226,13 @@ W.hero = function(ctx, w, hh)
                 m = runs(meta(lm[2]), { s = 12, w = mw, data = true })
                 return hstack({ w = w, h = hh }, {
                     space(pad, 1),
-                    cover(ctx, book, cw2, cover_h, { border = math.max(1, px(1)), border_col = INK.g4 }),
+                    BoardUI.bookHold(cover(ctx, book, cw2, cover_h, { border = math.max(1, px(1)), border_col = INK.g4 }), book),
                     space(px(14), 1),
                     vstack({ w = tw2, h = ch }, {
                         flex(0),
                         lab and text(lab, { s = 11, b = true, col = BoardColour.onInk(ctx, INK.gb, "hero"), w = tw2 }) or false,
                         lab and space(nil, px(3)) or false,
-                        text(book.title, { s = tf.s, b = true, col = INK.white, lines = tf.lines, w = tw2, data = true }),
+                        BoardUI.bookHold(text(book.title, { s = tf.s, b = true, col = INK.white, lines = tf.lines, w = tw2, data = true }), book),
                         space(nil, px(7)),
                         hstack({ w = tw2, gap = px(10) }, { bar(math.max(px(20), tw2 - mw - px(10)), px(5), pct, { track = BoardColour.inkTrack(ctx, INK.g5, "hero"), fill = INK.white, r = px(2.5) }), m }),
                         flex(0),
@@ -294,12 +295,12 @@ W.hero = function(ctx, w, hh)
                 space(pad, 1),
                 -- A cover narrower than the column's height is centred in it,
                 -- not hung above a band of empty tile.
-                vstack({ w = cover_w, h = hh, pad = { pad, 0, pad, 0 } }, { flex(0), cover(ctx, book, cover_w, math.min(cover_h, math.floor(cover_w * 1.5 + 0.5)), { border = math.max(1, px(1)), border_col = INK.g4 }), flex(0) }),
+                vstack({ w = cover_w, h = hh, pad = { pad, 0, pad, 0 } }, { flex(0), BoardUI.bookHold(cover(ctx, book, cover_w, math.min(cover_h, math.floor(cover_w * 1.5 + 0.5)), { border = math.max(1, px(1)), border_col = INK.g4 }), book), flex(0) }),
                 space(gutter, 1),
                 vstack({ w = tw, h = hh, pad = { pad, 0, pad, 0 }, strict_padding = true }, {
                     opt.pager and BoardUI.spread(tw, label, pager()) or label,
                     space(nil, label_gap),
-                    text(book.title, { s = tf.s, b = true, col = INK.white, lines = tf.lines, w = tw, data = true }),
+                    BoardUI.bookHold(text(book.title, { s = tf.s, b = true, col = INK.white, lines = tf.lines, w = tw, data = true }), book),
                     space(nil, author_gap),
                     text(firstAuthor(book) or "", { s = 15, col = BoardColour.onInk(ctx, INK.gd, "hero"), w = tw, data = true }),
                     flex(progress_gap),
@@ -329,12 +330,12 @@ W.hero = function(ctx, w, hh)
                 space(pad, 1),
                 -- A cover narrower than the column's height is centred in it,
                 -- not hung above a band of empty tile.
-                vstack({ w = cover_w, h = hh, pad = { pad, 0, pad, 0 } }, { flex(0), cover(ctx, book, cover_w, math.min(cover_h, math.floor(cover_w * 1.5 + 0.5)), { border = math.max(1, px(1)), border_col = INK.g4 }), flex(0) }),
+                vstack({ w = cover_w, h = hh, pad = { pad, 0, pad, 0 } }, { flex(0), BoardUI.bookHold(cover(ctx, book, cover_w, math.min(cover_h, math.floor(cover_w * 1.5 + 0.5)), { border = math.max(1, px(1)), border_col = INK.g4 }), book), flex(0) }),
                 space(gutter, 1),
                 vstack({ w = tw, h = hh, pad = { pad, 0, pad, 0 }, strict_padding = true }, {
                     text(_("Continue reading"), { s = 12, b = true, col = BoardColour.onInk(ctx, INK.gb, "hero"), w = tw }),
                     space(nil, px(6)),
-                    text(book.title, { s = tf.s, b = true, col = INK.white, lines = tf.lines, w = tw, data = true }),
+                    BoardUI.bookHold(text(book.title, { s = tf.s, b = true, col = INK.white, lines = tf.lines, w = tw, data = true }), book),
                     opt.author and space(nil, px(4)) or false,
                     opt.author and text(firstAuthor(book) or "", { s = 13, col = BoardColour.onInk(ctx, INK.gd, "hero"), w = tw, data = true }) or false,
                     flex(px(8)),
@@ -363,9 +364,9 @@ W.hero = function(ctx, w, hh)
                 opt.pager and BoardUI.spread(iw, label, pager()) or label,
                 space(nil, px(8)),
                 hstack({ gap = px(12), valign = "top" }, {
-                    cover(ctx, book, cover_w, cover_h, { border = math.max(1, px(1)), border_col = INK.g4 }),
+                    BoardUI.bookHold(cover(ctx, book, cover_w, cover_h, { border = math.max(1, px(1)), border_col = INK.g4 }), book),
                     vstack({ w = tw }, {
-                        text(book.title, { s = tf.s, b = true, col = INK.white, lines = tf.lines, w = tw, data = true }),
+                        BoardUI.bookHold(text(book.title, { s = tf.s, b = true, col = INK.white, lines = tf.lines, w = tw, data = true }), book),
                         opt.author and space(nil, px(4)) or false,
                         opt.author and text(firstAuthor(book) or "", { s = 13, col = BoardColour.onInk(ctx, INK.gd, "hero"), w = tw, data = true }) or false,
                     }),
@@ -389,7 +390,7 @@ W.hero = function(ctx, w, hh)
             return vstack({ w = w, h = hh, pad = pad, strict_padding = true }, {
                 text(_("Continue reading"), { s = 12, b = true, col = BoardColour.onInk(ctx, INK.gb, "hero"), w = iw }),
                 space(nil, px(6)),
-                text(book.title, { s = tf.s, b = true, col = INK.white, lines = tf.lines, w = iw, data = true }),
+                BoardUI.bookHold(text(book.title, { s = tf.s, b = true, col = INK.white, lines = tf.lines, w = iw, data = true }), book),
                 flex(px(8)),
                 hstack({ w = iw, gap = px(10) }, {
                     vstack({ w = bar_w }, {
@@ -938,6 +939,7 @@ W.highlight = function(ctx, w, hh)
     local tall = hh > px(200)
     local p3 = hh < px(130) and px(12) or pad
     local iw3 = w - 2 * p3
+    local book = { id = hl.bookId, title = hl.bookTitle }
     local attr_h = lh1(12) + (tall and (px(2) + lh1(12)) or 0)
     local qs = hh < px(130) and 14 or 15
     local function quote(budget)
@@ -954,7 +956,7 @@ W.highlight = function(ctx, w, hh)
                 space(nil, px(6)),
                 quote(hh - 2 * p3 - lh1(12) - px(6) - px(6) - attr_h),
                 flex(px(6)),
-                text(hl.bookTitle or "", { s = 12, b = true, w = iw3, data = true }),
+                BoardUI.bookHold(text(book.title or "", { s = 12, b = true, w = iw3, data = true }), book),
                 tall and space(nil, px(2)) or false,
                 tall and text(hl.chapterTitle or "", { s = 12, col = INK.g4, w = iw3, data = true }) or false,
             })
@@ -964,7 +966,7 @@ W.highlight = function(ctx, w, hh)
             return vstack({ w = w, h = hh, pad = p3 }, {
                 quote(hh - 2 * p3 - px(6) - lh1(12)),
                 flex(px(6)),
-                text(hl.bookTitle or "", { s = 12, b = true, w = iw3, data = true }),
+                BoardUI.bookHold(text(book.title or "", { s = 12, b = true, w = iw3, data = true }), book),
             })
         end,
         function()
@@ -1024,7 +1026,18 @@ W.shelf = function(ctx, w, hh, props, item)
     local finished = props.source == "finished" and not props.title
     local title = finished and T(_("Finished in %1"), d.goal.year) or BoardWidgets.shelfTitle(props)
     local right
-    if props.shuffle then
+    if props.source == "want-to-read" then
+        local capabilities = ctx.menu and Capabilities.cached(ctx.menu.client)
+        if not capabilities or capabilities.catalogLibraryFilters then
+            local label = _("Download all")
+            local button = text(label, { s = 13, b = true })
+            local max_w = math.floor(iw / 2)
+            if button:getSize().w > max_w then
+                button = text(label, { s = 11, b = true, w = max_w })
+            end
+            right = BoardUI.hit(button, { kind = "shelf-download-wanted", label = title })
+        end
+    elseif props.shuffle then
         right = BoardUI.hit(hstack({ w = px(36), h = lh1(13) }, { flex(0), icon("shuffle", px(17), { sw = BoardColour.icon(ctx, 2.25).sw, col = d.online and BoardColour.artHex(ctx, "#000000") or "ga" }) }),
             d.online and { kind = "shuffle" } or { kind = "noop" })
     elseif finished then
@@ -1058,7 +1071,7 @@ W.shelf = function(ctx, w, hh, props, item)
             cover(ctx, b, cover_w, cover_h, { border = thin(), dim = offlineDim(ctx, b) }),
             space(nil, px(6)),
             text(b.title, { s = title_size, b = true, w = cover_w, data = true }),
-        }), { kind = "detail", book_id = b.id, list = { label = title, books = books } }))
+        }), { kind = "detail", book_id = b.id, book = b, list = { label = title, books = books } }))
     end
     return vstack({ w = w, h = hh, pad = pad, strict_padding = true }, {
         head(iw, title, right),
@@ -1688,7 +1701,7 @@ W.forecast = function(ctx, w, hh)
                         cfg.bottom >= 0 and text(bottomText(cfg.bottom), { s = 12, col = INK.g4, w = tw }) or false,
                     }),
                     space(px(12), 1),
-                    vstack({ w = cover_w, h = hh, pad = { pad, 0, pad, 0 } }, { cover(ctx, f.book, cover_w, ih) }),
+                    vstack({ w = cover_w, h = hh, pad = { pad, 0, pad, 0 } }, { BoardUI.bookHold(cover(ctx, f.book, cover_w, ih), f.book) }),
                     flex(0),
                 })
             end
@@ -1700,7 +1713,7 @@ W.forecast = function(ctx, w, hh)
                     head(iw, cfg.label, icon("hourglass", px(16), BoardColour.icon(ctx, 2.25))),
                     space(nil, px(8)),
                     hstack({ gap = px(12), valign = "bottom" }, {
-                        cover(ctx, f.book, cover_w, cover_h),
+                        BoardUI.bookHold(cover(ctx, f.book, cover_w, cover_h), f.book),
                         vstack({ w = tw }, { text(f.day, { s = 24, b = true, w = tw }), text(f.date, { s = 13, col = INK.g4, w = tw }) }),
                     }),
                     flex(px(6)),
@@ -1826,12 +1839,12 @@ W.yearago = function(ctx, w, hh)
             }
             return hstack({ w = w, h = hh }, {
                 space(pad, 1),
-                cover(ctx, y.book, cover_w, ih),
+                BoardUI.bookHold(cover(ctx, y.book, cover_w, ih), y.book),
                 space(px(12), 1),
                 vstack({ w = tw, h = ih }, {
                     head(tw, _("A year ago"), nil),
                     flex(0),
-                    text(y.book.title, { s = 15, b = true, w = tw, data = true }),
+                    BoardUI.bookHold(text(y.book.title, { s = 15, b = true, w = tw, data = true }), y.book),
                     text(lines[detail], { s = 12, col = INK.g4, w = tw }),
                 }),
                 flex(0),
@@ -1854,9 +1867,9 @@ W.yearago = function(ctx, w, hh)
                 head(iw, _("A year ago"), cfg.when and y.when and text(y.when, { s = 12, col = INK.g4 }) or nil),
                 space(nil, px(10)),
                 hstack({ w = iw, h = body_h, gap = px(14), valign = "top" }, {
-                    cover(ctx, y.book, cover_w, cover_h),
+                    BoardUI.bookHold(cover(ctx, y.book, cover_w, cover_h), y.book),
                     vstack({ w = tw, h = body_h }, {
-                        text(y.book.title, { s = 17, b = true, lines = 2, w = tw, data = true }),
+                        BoardUI.bookHold(text(y.book.title, { s = 17, b = true, lines = 2, w = tw, data = true }), y.book),
                         text(firstAuthor(y.book) or "", { s = 13, col = INK.g4, w = tw, data = true }),
                         space(nil, px(8)),
                         text(story, { s = 13, lines = 3, w = tw }),

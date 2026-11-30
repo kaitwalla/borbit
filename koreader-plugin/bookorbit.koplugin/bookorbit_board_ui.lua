@@ -693,12 +693,17 @@ end
 
 local hit_sinks = {}
 
--- Marks child as tappable with `action`, recorded on the tile being built.
-function BoardUI.hit(child, action)
-    local area = HitArea:new{ action = action, child }
+-- Records an input target on the tile being built.
+function BoardUI.hit(child, action, hold_only)
+    local area = HitArea:new{ action = action, hold_only = hold_only, child }
     local sink = hit_sinks[#hit_sinks]
     if sink then table.insert(sink, area) end
     return area
+end
+
+function BoardUI.bookHold(child, book)
+    if not book.id then return child end
+    return BoardUI.hit(child, { kind = "book-actions", book = book }, true)
 end
 
 -- How many hit areas the current build has made, and dropping the ones made

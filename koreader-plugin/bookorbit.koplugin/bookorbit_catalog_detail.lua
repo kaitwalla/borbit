@@ -244,7 +244,7 @@ function CatalogDetail:updateVisibleBookSummary(detail)
     local function update(book)
         if not book or book.id ~= detail.id then return end
         book.readStatus = detail.readStatus
-        book.progressPercentage = detail.progressPercentage
+        book.progressPercentage = detail.progressPercentage or book.progressPercentage
         book.formats = detail.formats or book.formats
         changed = true
     end
@@ -263,50 +263,45 @@ function CatalogDetail:updateVisibleBookSummary(detail)
     for _, book in ipairs(dashboard.discover or {}) do
         update(book)
     end
+    for _, books in pairs(dashboard.boardShelves or {}) do
+        for _, book in ipairs(books) do update(book) end
+    end
+    for _, book in ipairs(dashboard.finishedThisYear or {}) do update(book) end
+    update(dashboard.yearAgo and dashboard.yearAgo.book)
 
-    if changed and (self:bookMode() or self:dashboardMode()) then
+    if changed and (self:bookMode() or self:dashboardMode() or context.kind == "search") then
         self:updateItems()
     end
-end
-
--- The long-press sheet: the book, Read or Download, Details, and the rest.
-function CatalogDetail:showBookActionSheet(detail, opts)
-    if not detail then return end
-    opts = opts or {}
-    return require("bookorbit_book_peek").open(self, detail, { allow_select = opts.allow_select })
 end
 
 function CatalogDetail:showBookActionSheetForEntry(item)
     local book_id = item and (item.book_id or (item.book and item.book.id))
     if not book_id then return end
     local cached = self:cachedBookDetail(book_id)
-    if cached and not NetworkMgr:isConnected() then
-        self:showBookActionSheet(cached, {
-            allow_select = item.kind == "book" and self:bookMode(),
-        })
-        return
-    end
-    local title = (item.book and item.book.title) or (cached and cached.title)
+    return require("bookorbit_book_peek").open(self, item.book or cached or { id = book_id }, cached)
+end
+
+function CatalogDetail:downloadBookFromCatalog(book)
     self:runConnected(function()
-        local detail, err = self:fetchDeliveryBook(book_id, nil, title and T(_("Opening %1…"), title) or _("Opening the book…"))
+        local detail, err = self:fetchDeliveryBook(book.id)
         if not detail then
-            if cached and err ~= "cancelled" then
-                self:showBookActionSheet(cached, {
-                    allow_select = item.kind == "book" and self:bookMode(),
-                })
-                return
-            end
             if err ~= "cancelled" then
-                self:showRetry(err, function()
-                    self:showBookActionSheetForEntry(item)
-                end)
+                self:showRetry(err, function() self:downloadBookFromCatalog(book) end)
             end
             return
         end
         self:cacheBookDetail(detail)
-        self:showBookActionSheet(detail, {
-            allow_select = item.kind == "book" and self:bookMode(),
-        })
+        self:refreshOnDevice()
+        if self:detailReadPath(detail) then
+            Toast.show(_("On this device"))
+            return
+        end
+        local file = self:nextDownloadFile(self:supportedFiles(detail))
+        if file then
+            self:downloadDefaultFile(detail, file)
+        else
+            Toast.error(_("No supported format"))
+        end
     end)
 end
 
@@ -326,10 +321,21 @@ function CatalogDetail:applyReadStatus(detail, status)
             return
         end
         detail.readStatus = body.readStatus or status
+        local cached = self:cachedBookDetail(detail.id)
+        if cached then
+            cached.readStatus = detail.readStatus
+            self:persistSetting("catalog_detail_cache", self.settings.catalog_detail_cache)
+        end
         self:markStackDirty()
         self:updateVisibleBookSummary(detail)
         self:refreshDetailView()
         Toast.show(T(_("Marked %1"), DetailData.statusLabel(detail.readStatus)))
+        local context = self.current_context
+        if self:bookMode() and context.params and context.params.readStatus then
+            UIManager:nextTick(function()
+                if self.current_context == context then self:listReload() end
+            end)
+        end
     end)
 end
 
@@ -653,7 +659,7 @@ function CatalogDetail:detailRun(action, region, hold)
     local kind = action.kind
     if hold then
         if kind == "detail" and action.book_id then
-            return self:showBookActionSheetForEntry({ kind = "dashboard-book", book_id = action.book_id })
+            return self:showBookActionSheetForEntry(action)
         end
         return
     end
@@ -718,7 +724,7 @@ function CatalogDetail:detailRun(action, region, hold)
     elseif kind == "remove" then
         context.detail_sheet = nil
         self:updateItems(nil, true)
-        return self:detailRemoveFromDevice(d)
+        return self:removeCatalogFile(d.read_path)
     end
 end
 
@@ -759,9 +765,8 @@ end
 
 -- Deletes the book's file and sidecar from this device through KOReader's
 -- own file manager, which asks first. The book stays in the library.
-function CatalogDetail:detailRemoveFromDevice(d)
-    local path = d.read_path
-    if not path then return end
+function CatalogDetail:removeCatalogFile(path)
+    if not path or require("libs/libkoreader-lfs").attributes(path, "mode") ~= "file" then return end
     local FileManager = require("apps/filemanager/filemanager")
     local fm = FileManager.instance
     if not fm or not fm.showDeleteFileDialog then
@@ -769,9 +774,11 @@ function CatalogDetail:detailRemoveFromDevice(d)
         return
     end
     fm:showDeleteFileDialog(path, function()
+        if require("libs/libkoreader-lfs").attributes(path, "mode") == "file" then return end
+        require("bookorbit_state_manager").invalidate()
         self:refreshOnDevice()
         self:markStackDirty()
-        self:refreshDetailView()
+        self:updateItems(nil, true)
     end)
 end
 

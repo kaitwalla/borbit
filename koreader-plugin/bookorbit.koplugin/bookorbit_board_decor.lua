@@ -949,7 +949,7 @@ function Decor.chapters(ctx, w, hh)
             local tt = timetable(iw, ih - lh1(13) - px(12) - foot, cs, line, ahead)
             if not tt then return skip("timetable needs three rows") end
             return padded(w, hh, {
-                head(iw, cs.book.title or "", text(BoardData.pctLabel(cs.book) or "", { s = 12, col = INK.g4 })),
+                BoardUI.bookHold(head(iw, cs.book.title or "", text(BoardData.pctLabel(cs.book) or "", { s = 12, col = INK.g4 })), cs.book),
                 space(nil, px(12)),
                 tt,
                 flex(0),
@@ -1310,9 +1310,9 @@ function Decor.dust(ctx, w, hh)
                     head(iw, _("Gathering dust"), text(T(_.ngettext("%1 book", "%1 books", dd.count), dd.count), { s = 12, col = INK.g4 })),
                     space(nil, px(10)),
                     hstack({ w = iw, gap = px(14), valign = "top" }, {
-                        dustyCover(book, cw, ch, BoardColour.coverEdge(ctx, INK.gb)),
+                        BoardUI.bookHold(dustyCover(book, cw, ch, BoardColour.coverEdge(ctx, INK.gb)), book),
                         vstack({ w = tw }, {
-                            text(book.title or "", { s = 16, b = true, serif = true, lines = 3, w = tw, data = true }),
+                            BoardUI.bookHold(text(book.title or "", { s = 16, b = true, serif = true, lines = 3, w = tw, data = true }), book),
                             text(book.authors and book.authors[1] or "", { s = 13, col = INK.g4, w = tw, data = true }),
                             space(nil, px(10)),
                             text(since, { s = 12, col = INK.g4, lines = 3, w = tw }),
@@ -1337,10 +1337,10 @@ function Decor.dust(ctx, w, hh)
                 if tw < px(150) then return skip("no room for words") end
                 return padded(w, hh, {
                     hstack({ w = iw, h = ih, gap = px(12) }, {
-                        dustyCover(book, cw, ch, BoardColour.coverEdge(ctx, INK.gb)),
+                        BoardUI.bookHold(dustyCover(book, cw, ch, BoardColour.coverEdge(ctx, INK.gb)), book),
                         vstack({ w = tw, h = ih }, {
                             v[4] and text(_("Gathering dust"), { s = 12, col = INK.g4, w = tw }) or false,
-                            text(book.title or "", { s = 14, b = true, serif = true, lines = v[1], w = tw, data = true }),
+                            BoardUI.bookHold(text(book.title or "", { s = 14, b = true, serif = true, lines = v[1], w = tw, data = true }), book),
                             v[2] and text(since, { s = 12, col = INK.g4, lines = 2, w = tw }) or false,
                             flex(0),
                             v[3] and buttons() or false,
@@ -1358,7 +1358,7 @@ function Decor.dust(ctx, w, hh)
             if ch < px(50) and with_caption then return skip("cover too small") end
             ch, cw = math.max(1, ch), math.max(1, cw)
             return padded(w, hh, {
-                dustyCover(book, cw, ch, BoardColour.coverEdge(ctx, INK.gb)),
+                BoardUI.bookHold(dustyCover(book, cw, ch, BoardColour.coverEdge(ctx, INK.gb)), book),
                 with_caption and space(nil, px(6)) or false,
                 with_caption and text(caption, { s = 12, b = true, w = iw, align = "center" }) or false,
             }, "center")

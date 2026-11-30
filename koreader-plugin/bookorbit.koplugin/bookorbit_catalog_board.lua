@@ -32,6 +32,7 @@ local BoardMetrics = require("bookorbit_board_metrics")
 local BoardStore = require("bookorbit_board_store")
 local BoardUI = require("bookorbit_board_ui")
 local BoardWidgets = require("bookorbit_board_widgets")
+local Capabilities = require("bookorbit_capabilities")
 local CatalogWidgets = require("bookorbit_catalog_widgets")
 
 local Screen = Device.screen
@@ -55,14 +56,16 @@ function BoardTile:init()
     }
 end
 
-function BoardTile:actionAt(pos)
+function BoardTile:actionAt(pos, hold)
     if pos and self.hits then
         for index = #self.hits, 1, -1 do
             local area = self.hits[index]
-            if area.dimen and pos:intersectWith(area.dimen) then return area.action end
+            if (hold or not area.hold_only) and area.dimen and pos:intersectWith(area.dimen) then
+                return area.action
+            end
         end
     end
-    return self.item.action
+    if not hold then return self.item.action end
 end
 
 function BoardTile:onTapSelect(_, ges)
@@ -71,9 +74,12 @@ function BoardTile:onTapSelect(_, ges)
     return true
 end
 
--- Holding a widget starts editing the board with that widget selected.
-function BoardTile:onHoldSelect()
-    if self.item.index and not self.menu:boardEditing() then
+function BoardTile:onHoldSelect(_, ges)
+    if self.menu:boardEditing() then return true end
+    local action = self:actionAt(ges and ges.pos, true)
+    if action and (action.kind == "book" or action.kind == "book-actions" or action.kind == "detail") then
+        self.menu:showBookActionSheetForEntry(action)
+    elseif self.item.index then
         self.menu:boardEnterEdit(self.item.index)
     end
     return true
@@ -893,7 +899,7 @@ function CatalogBoard:boardRun(action, tile)
         if self.current_context then self.current_context.board_page = 1 end
         return self:boardRefreshIfMissing()
     elseif kind == "book-actions" then
-        return self:showBookActionSheetForEntry({ kind = "dashboard-book", book_id = action.book.id, book = action.book })
+        return self:showBookActionSheetForEntry(action)
     end
     if kind == "page" then
         return self:boardFlip(action.delta)
@@ -911,6 +917,8 @@ function CatalogBoard:boardRun(action, tile)
         self:loadBooks(action.params or {}, action.title)
     elseif kind == "shelf" then
         self:boardOpenShelf(action)
+    elseif kind == "shelf-download-wanted" then
+        self:boardDownloadWanted(action.label)
     elseif kind == "shuffle" then
         self:boardShuffle()
     elseif kind == "link" then
@@ -1005,6 +1013,34 @@ function CatalogBoard:boardOpenShelf(action)
     end
     local params = (action.props and action.props.params) or SHELF_PARAMS[action.source] or { sort = "title" }
     self:loadBooks(params, BoardWidgets.shelfTitle(action.props or {}))
+end
+
+function CatalogBoard:boardDownloadWanted(label)
+    self:refreshOnDevice()
+    self:runConnected(function()
+        self:listEnsureCapabilities()
+        local known = Capabilities.cached(self.client)
+        if known and not known.catalogLibraryFilters then
+            require("bookorbit_toast").error(_("Needs a newer server."))
+            return
+        end
+
+        local params = { readStatus = "want_to_read", sort = "title" }
+        local body, err = self:fetch(_("Opening books…"), function()
+            return self.client:catalogBooks({ readStatus = params.readStatus, sort = params.sort, size = 1 })
+        end)
+        if not body then
+            if err ~= "cancelled" then self:showRetry(err, function() self:boardDownloadWanted(label) end) end
+            return
+        end
+        self:confirmBulkSource({
+            kind = "filter",
+            label = label,
+            total = body.total,
+            params = params,
+            missing_only = true,
+        })
+    end)
 end
 
 function CatalogBoard:boardShuffle()

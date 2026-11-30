@@ -635,7 +635,7 @@ local function seriesPath(s, w, o)
             table.insert(layers, { widget = BoardUI.circle(D + 2 * gap_ring, { bg = INK.white }, space(1, 1)), x = x - gap_ring, y = px(4) - gap_ring })
             table.insert(layers, { widget = node, x = x, y = px(4) })
         else
-            table.insert(layers, { widget = region(node, { kind = "detail", book_id = b.id }, "series"), x = x, y = px(4) })
+            table.insert(layers, { widget = region(node, { kind = "detail", book_id = b.id, book = b }, "series"), x = x, y = px(4) })
         end
         if caps and (b.current or (s.next and b.id == s.next.id)) then
             local cap = text(b.current and _("This book") or _.pgettext("Next book", "Next"), { s = 11, b = b.current, col = b.current and INK.black or INK.g4 })
@@ -686,7 +686,7 @@ local function shelf(books, w, count, captions, row_key)
             local author = b.authors and b.authors[1] or ""
             cell = vstack({ w = cover_w }, { cover, space(nil, px(6)), text(b.title or "", { s = 12, b = true, w = cover_w, data = true }), text(author, { s = 11, col = INK.g4, w = cover_w, data = true }) })
         end
-        table.insert(items, region(cell, { kind = "detail", book_id = b.id }, row_key or "shelf"))
+        table.insert(items, region(cell, { kind = "detail", book_id = b.id, book = b }, row_key or "shelf"))
     end
     return hstack({ gap = gap, valign = "top" }, items)
 end

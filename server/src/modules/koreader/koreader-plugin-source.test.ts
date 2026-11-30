@@ -151,20 +151,19 @@ describe('KOReader plugin update source wiring', () => {
     const download = await readPluginFile('bookorbit_catalog_download.lua');
     const peek = await readPluginFile('bookorbit_book_peek.lua');
     const detailActionsBlock = detail.slice(
-      detail.indexOf('function CatalogDetail:showBookActionSheet(detail, opts)'),
       detail.indexOf('function CatalogDetail:showBookActionSheetForEntry(item)'),
+      detail.indexOf('function CatalogDetail:refreshDetailView()'),
     );
     const primaryBlock = detail.slice(
       detail.indexOf('function CatalogDetail:detailPrimary(d, detail, from_cover)'),
       detail.indexOf('function CatalogDetail:showDetailHighlights(d)'),
     );
 
-    // The long-press sheet downloads the file it names; the choices live in
-    // the download sheet behind Download options.
-    expect(detailActionsBlock).toContain('require("bookorbit_book_peek").open(self, detail, { allow_select = opts.allow_select })');
-    expect(peek).toContain('catalog:downloadDefaultFile(detail, d.file)');
-    expect(peek).toContain('label = _("Download options")');
-    expect(peek).toContain('catalog:showDownloadOptions(detail)');
+    expect(detailActionsBlock).toContain('require("bookorbit_book_peek").open(self,');
+    expect(detailActionsBlock).toContain('self:downloadDefaultFile(detail, file)');
+    expect(peek).toContain('catalog:downloadBookFromCatalog(book)');
+    expect(peek).toContain('catalog:removeCatalogFile(path)');
+    expect(peek).toContain('text = _("Set status")');
     // The page's action downloads the file it names; the choices live in the menu.
     expect(primaryBlock).toContain('return self:downloadDefaultFile(detail, p.entry.file)');
     expect(primaryBlock).not.toContain('self:showFileChoices(detail)');
@@ -240,7 +239,6 @@ describe('KOReader plugin update source wiring', () => {
     expect(catalog).toContain('text = titles_label');
     expect(catalog).toContain('self:showBulkSelectionActions()');
     expect(catalog).toContain('function BookOrbitCatalog:onMenuHoldSelect(item)');
-    expect(detail).toContain('function CatalogDetail:showBookActionSheet(detail, opts)');
     expect(detail).toContain('function CatalogDetail:showBookActionSheetForEntry(item)');
     expect(catalog).toContain('function BookOrbitCatalog:isBulkSelectionActive()');
     expect(catalog).toContain('self:bulkHandleContextChange(self.current_context)');
@@ -260,7 +258,6 @@ describe('KOReader plugin update source wiring', () => {
     expect(refreshTapBlock).toContain('self:bulkExitSelectionMode()');
     expect(refreshTapBlock).not.toContain('self:bulkClearSelectedBooks(true)');
     expect(catalog).toContain('self:showBookActionSheetForEntry(item)');
-    expect(detail).toContain('allow_select = item.kind == "book" and self:bookMode()');
     expect(catalog).toContain('text = _("Close BookOrbit")');
     expect(catalog).not.toContain('"appbar.download"');
     expect(catalog).not.toContain('close_callback = function() self:onClose() end');
@@ -307,7 +304,7 @@ describe('KOReader plugin update source wiring', () => {
     expect(widgets).toContain('fgcolor = selectedTextColor(selected)');
     expect(widgets).toContain('bgcolor = selectedTextBgColor(selected)');
     expect(widgets).toContain('background = selectedBackground(selected)');
-    expect(detail).toContain('return self:showBookActionSheetForEntry({ kind = "dashboard-book", book_id = action.book_id })');
+    expect(detail).toContain('return self:showBookActionSheetForEntry(action)');
     expect(widgets).toContain('self.menu:onMenuHoldSelect(self.entry)');
     expect(widgets).toContain('self.menu:bulkIsBookSelected(book)');
     expect(widgets).toContain('self.menu:isOnDevice(book)');
